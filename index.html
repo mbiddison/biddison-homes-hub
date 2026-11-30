@@ -3419,15 +3419,31 @@
     function launchWorkOrderFromMilestone(id) {
       var m = schedMap[id];
       if (!m || !activeSchedRecord) return;
-      var stageObj = SCHED_STAGES[m.stage] || { short: "" };
+
+      var taskDate = (schedState.dates && schedState.dates[id]) ? schedState.dates[id] : "";
+      var taskNote = (schedState.notes && schedState.notes[id]) ? schedState.notes[id].trim() : "";
+
       switchPortalTab('tab-work-orders');
+      resetWorkOrderItems();
+
       var addrSel = document.getElementById('wo-address-select');
       if (addrSel && activeSchedRecord.address) {
         addrSel.value = activeSchedRecord.address;
       }
+
+      var dateInp = document.getElementById('wo-completion-date');
+      if (dateInp) {
+        dateInp.value = taskDate;
+      }
+
       var item1 = document.getElementById('wo-item-1');
       if (item1) {
-        item1.value = m.name + ' (' + stageObj.short + ' - Milestone #' + m.id + ')';
+        item1.value = m.name;
+      }
+
+      var item2 = document.getElementById('wo-item-2');
+      if (item2) {
+        item2.value = taskNote;
       }
     }
 
@@ -4142,8 +4158,8 @@
               const badgeStyle = item.status === "Scheduled"
                 ? "background:#fef3c7; color:#92400e; border:1px solid #fcd34d;"
                 : (item.status === "In Progress"
-                  ? "background:#e0f2fe; color:#075985; border:1px solid #7dd3fc;"
-                  : "background:#dcfce7; color:#166534; border:1px solid #86efac;");
+                    ? "background:#e0f2fe; color:#075985; border:1px solid #7dd3fc;"
+                    : "background:#dcfce7; color:#166534; border:1px solid #86efac;");
 
               const holidayNote = (item.excludedHolidays && item.excludedHolidays.length > 0)
                 ? `<div style="font-size:11px; color:#64748b; margin-top:2px;">Excludes: ${escapeHtml(item.excludedHolidays.join(", "))}</div>`

@@ -34,13 +34,14 @@
       background: var(--bg);
       color: var(--text);
       line-height: 1.45;
+      padding-bottom: 36px;
     }
 
     /* Header */
     header {
       background: var(--navy);
       color: #fff;
-      padding: 14px 18px;
+      padding: 12px 18px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -48,6 +49,8 @@
       position: sticky;
       top: 0;
       z-index: 100;
+      gap: 10px;
+      flex-wrap: wrap;
     }
 
     .brand {
@@ -76,6 +79,18 @@
       align-items: center;
       gap: 8px;
       font-size: 0.78rem;
+      flex-wrap: wrap;
+    }
+
+    .version-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 700;
+      background: rgba(197, 155, 39, 0.2);
+      border: 1px solid rgba(224, 185, 75, 0.45);
+      color: var(--gold-light);
+      font-size: 0.72rem;
+      letter-spacing: 0.02em;
     }
 
     .status-pill {
@@ -554,6 +569,10 @@
       border-bottom: 1px solid #e2e8f0;
     }
 
+    .file-item:hover {
+      background: #f8fafc;
+    }
+
     .file-item:last-child {
       border-bottom: none;
     }
@@ -610,8 +629,8 @@
       background: #fff;
       border-radius: 12px;
       width: 100%;
-      max-width: 540px;
-      max-height: 90vh;
+      max-width: 560px;
+      max-height: 92vh;
       overflow-y: auto;
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
       border: 1px solid var(--border);
@@ -659,6 +678,32 @@
       margin-bottom: 10px;
     }
 
+    .link-preview-box {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 0.78rem;
+      color: var(--navy);
+      word-break: break-all;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    /* Footer Version Stamp */
+    footer.portal-footer {
+      max-width: 980px;
+      margin: 8px auto 24px;
+      padding: 12px 16px;
+      text-align: center;
+      font-size: 0.76rem;
+      color: var(--muted);
+      border-top: 1px solid #e2e8f0;
+    }
+
+    footer.portal-footer strong {
+      color: var(--navy);
+    }
+
     /* Toast Banner */
     #toast {
       position: fixed;
@@ -687,6 +732,7 @@
     <span>In-House Operations Portal</span>
   </div>
   <div class="header-status">
+    <span id="headerVersionStamp" class="version-pill">Portal v2026.12.01-15:05</span>
     <button id="btnSyncQueue" class="btn-sync-queue" onclick="syncOfflineQueue()">Sync Queued (<span id="queueCount">0</span>)</button>
     <div class="status-pill">
       <span id="netDot" class="status-dot"></span>
@@ -846,10 +892,13 @@
     <div class="card">
       <div class="card-header">
         <h2 class="card-title">Job Plans, Specs &amp; Drive Documents</h2>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="loadJobInfoRoot()">Root Folder</button>
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="refreshCurrentJobInfoFolder()">Refresh</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="loadJobInfoRoot()">All Categories</button>
+        </div>
       </div>
-      <div id="jobInfoBreadcrumb" style="font-size:0.82rem; color:var(--muted); margin-bottom:10px; font-weight:600;"></div>
-      <div id="jobInfoList">Loading Drive folders...</div>
+      <div id="jobInfoBreadcrumb" style="font-size:0.84rem; color:var(--navy); margin-bottom:10px; font-weight:700;"></div>
+      <div id="jobInfoList">Loading Job Info categories...</div>
     </div>
   </section>
 
@@ -875,11 +924,17 @@
       </p>
       <div class="grid-2">
         <button type="button" class="btn btn-secondary btn-block" onclick="refreshPortalData()">Sync Registry &amp; Trade List</button>
-        <button type="button" class="btn btn-gold btn-block" onclick="loadJobInfoRoot()">Open Job Documents</button>
+        <button type="button" class="btn btn-gold btn-block" onclick="document.querySelector('.tab-btn[data-tab=\'tab-jobinfo\']').click(); loadJobInfoRoot();">Open Job Documents</button>
       </div>
     </div>
   </section>
 </main>
+
+<footer class="portal-footer">
+  <strong>BIDDISON HOMES</strong> &bull; In-House Operations Portal &bull;
+  <span id="footerVersionStamp">Updated: Dec 1, 2026 at 3:05 PM EST (v2026.12.01-15:05)</span>
+  <span id="backendVersionStamp" style="display:block; margin-top:3px; font-size:0.72rem;"></span>
+</footer>
 
 <!-- ==================== JOB INFO SHARE (EMAIL / TEXT) MODAL ==================== -->
 <div id="jobInfoShareModal" class="modal-backdrop" onclick="if (event.target === this) closeJobInfoShareModal()">
@@ -890,7 +945,7 @@
     </div>
 
     <div class="viewonly-badge">
-      &#128274; Strict View-Only Access Enforced (Recipient Cannot Edit)
+      &#128274; View-Only Permission Enforced — Recipient Cannot Edit File
     </div>
 
     <div class="form-group">
@@ -915,7 +970,7 @@
         <input type="email" id="jiRecipientEmail" placeholder="trade@example.com" />
       </div>
       <div class="form-group" id="jiPhoneFieldGroup" style="display:none;">
-        <label for="jiRecipientPhone">Recipient Mobile Number</label>
+        <label for="jiRecipientPhone">Recipient Mobile Number (Optional)</label>
         <input type="tel" id="jiRecipientPhone" placeholder="(830) 555-0199" />
       </div>
     </div>
@@ -926,17 +981,28 @@
     </div>
 
     <div class="form-group">
-      <label for="jiMessageBody">Message *</label>
-      <textarea id="jiMessageBody" rows="6"></textarea>
+      <label for="jiMessageBody">Message Template *</label>
+      <textarea id="jiMessageBody" rows="6" oninput="updateJiTextPreview()"></textarea>
     </div>
 
-    <div style="font-size:0.76rem; color:var(--muted); margin-bottom:12px;">
-      The strict view-only Google Drive link is automatically included with your message.
+    <div class="form-group">
+      <label style="margin-bottom:2px;">View-Only Google Drive Link (Included Automatically)</label>
+      <div id="jiViewOnlyLinkBox" class="link-preview-box">Securing view-only link...</div>
     </div>
 
-    <div class="grid-2">
+    <!-- Email Action Buttons -->
+    <div id="jiEmailActionsRow" class="grid-2" style="margin-top:12px;">
       <button type="button" class="btn btn-secondary btn-block" onclick="closeJobInfoShareModal()">Cancel</button>
-      <button type="button" id="jiModalSubmitBtn" class="btn btn-primary btn-block" onclick="submitJobInfoShare()">Send Email</button>
+      <button type="button" id="jiModalSubmitBtn" class="btn btn-primary btn-block" onclick="submitJobInfoEmail()">Send Email Immediately</button>
+    </div>
+
+    <!-- Text / Paste Action Buttons -->
+    <div id="jiTextActionsRow" style="display:none; margin-top:12px;">
+      <div class="grid-2">
+        <button type="button" id="jiCopyTextBtn" class="btn btn-gold btn-block" onclick="copyJobInfoTextToClipboard()">Copy Message &amp; Link (Paste)</button>
+        <button type="button" id="jiLaunchSmsBtn" class="btn btn-primary btn-block" onclick="launchJobInfoSmsApp()">Open Text / Messages</button>
+      </div>
+      <button type="button" class="btn btn-secondary btn-block" style="margin-top:8px;" onclick="closeJobInfoShareModal()">Close</button>
     </div>
   </div>
 </div>
@@ -945,9 +1011,13 @@
 
 <script>
   // =========================================================================
-  // CONFIGURATION
+  // CONFIGURATION & AUTOMATIC VERSION TIMESTAMP
   // =========================================================================
-  const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx_YOUR_DEPLOYED_SCRIPT_ID/exec";
+  const PORTAL_BUILD_VERSION = "v2026.12.01-15:05";
+  const PORTAL_BUILD_TIMESTAMP = "Dec 1, 2026 at 3:05 PM EST";
+
+  const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyOokzt36cDC6wQieC5_QrNxssmL4mER97_08GRECKL5VHI7xLdofj79LsFzLtW9BM/exec";
+  const PORTAL_ACCESS_PIN = "Biddison2016";
 
   const DEFAULT_JOBS = [
     "Phantom Rider Trail",
@@ -977,7 +1047,6 @@
     { name: "Flatwork & Driveway", email: "", phone: "" }
   ];
 
-  // 10-Stage Critical Path Master Template (offsetDays = calendar days from Slab/Start Date)
   const SCHEDULE_TEMPLATE = [
     {
       stage: "Stage 1: Pre-Construction & Site Prep",
@@ -1070,30 +1139,32 @@
     trades: [...DEFAULT_TRADES],
     woPhotos: [],
     sitePhotos: [],
-    schedules: {}, // keyed by job name
+    schedules: {},
     todos: [],
-    currentJobInfoFolderId: "",
-    jobInfoPath: [],
+    // Job Info navigation stack:
+    // Level 0: { type: "root", name: "Job Documents" }
+    // Level 1: { type: "category", category: "new_homes" | "remodels", name: "New Homes" | "Remodels" }
+    // Level 2+: { type: "folder", id: "<folderId>", name: "<folderName>" }
+    jobInfoPath: [{ type: "root", name: "Job Documents" }],
     currentJobInfoItems: [],
     activeShareFile: null,
-    activeShareMode: "email" // "email" | "text"
+    activeShareMode: "email",
+    activeShareViewOnlyUrl: ""
   };
 
   // =========================================================================
   // INITIALIZATION
   // =========================================================================
   document.addEventListener("DOMContentLoaded", () => {
+    renderVersionStamps();
     initTabs();
     initNetworkListeners();
     setDefaultDates();
-    renderQuickJobPills();
-    renderTradeDropdown();
     addWoItemRow("");
     updateSpecialInstructions();
     document.getElementById("woSupervisor").addEventListener("change", updateSpecialInstructions);
 
-    // Load cached local data first for instant startup
-    const savedState = localStorage.getItem("biddison_portal_cache_v2");
+    const savedState = localStorage.getItem("biddison_portal_cache_v3");
     if (savedState) {
       try {
         const parsed = JSON.parse(savedState);
@@ -1113,6 +1184,11 @@
     refreshPortalData();
   });
 
+  function renderVersionStamps() {
+    document.getElementById("headerVersionStamp").textContent = `Portal ${PORTAL_BUILD_VERSION}`;
+    document.getElementById("footerVersionStamp").textContent = `Portal Updated: ${PORTAL_BUILD_TIMESTAMP} (${PORTAL_BUILD_VERSION})`;
+  }
+
   function initTabs() {
     document.querySelectorAll(".tab-btn").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -1121,7 +1197,7 @@
         btn.classList.add("active");
         const target = btn.getAttribute("data-tab");
         document.getElementById(target).classList.add("active");
-        if (target === "tab-jobinfo" && document.getElementById("jobInfoList").innerText.includes("Loading")) {
+        if (target === "tab-jobinfo" && state.currentJobInfoItems.length === 0) {
           loadJobInfoRoot();
         }
       });
@@ -1155,7 +1231,7 @@
   }
 
   function saveLocalCache() {
-    localStorage.setItem("biddison_portal_cache_v2", JSON.stringify({
+    localStorage.setItem("biddison_portal_cache_v3", JSON.stringify({
       jobs: state.jobs,
       trades: state.trades,
       schedules: state.schedules,
@@ -1164,16 +1240,34 @@
   }
 
   // =========================================================================
-  // BACKEND API HELPER
+  // BACKEND API HELPER (MATCHES Code.gs doGet & doPost WITH PIN)
   // =========================================================================
-  async function callBackend(action, payload = {}) {
-    if (APPS_SCRIPT_URL.includes("YOUR_DEPLOYED_SCRIPT_ID")) {
-      throw new Error("Configure APPS_SCRIPT_URL in index.html");
+  async function callBackendGet(endpoint, params = {}) {
+    const url = new URL(APPS_SCRIPT_URL);
+    url.searchParams.set("pin", PORTAL_ACCESS_PIN);
+    if (endpoint) url.searchParams.set("endpoint", endpoint);
+    Object.keys(params).forEach(k => {
+      if (params[k] !== undefined && params[k] !== null && params[k] !== "") {
+        url.searchParams.set(k, params[k]);
+      }
+    });
+
+    const res = await fetch(url.toString(), { method: "GET" });
+    const data = await res.json();
+    if (data && data.status === "error") {
+      throw new Error(data.message || "Backend error");
     }
-    const res = await fetch(APPS_SCRIPT_URL, {
+    return data;
+  }
+
+  async function callBackendPost(payload = {}) {
+    const url = new URL(APPS_SCRIPT_URL);
+    url.searchParams.set("pin", PORTAL_ACCESS_PIN);
+
+    const res = await fetch(url.toString(), {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action, ...payload })
+      body: JSON.stringify(payload)
     });
     const data = await res.json();
     if (data && data.status === "error") {
@@ -1184,18 +1278,24 @@
 
   async function refreshPortalData() {
     try {
-      const data = await callBackend("getInitialData");
-      if (data.jobs && data.jobs.length) state.jobs = data.jobs;
-      if (data.trades && data.trades.length) state.trades = data.trades;
-      if (data.nextWoNumber) {
-        document.getElementById("woNumberBadge").textContent = "WO #" + data.nextWoNumber;
+      const data = await callBackendGet("get_lists");
+      if (data.addresses && data.addresses.length) {
+        state.jobs = data.addresses;
+      }
+      if (data.tradeContacts && data.tradeContacts.length) {
+        state.trades = data.tradeContacts;
+      } else if (data.trades && data.trades.length) {
+        state.trades = data.trades.map(name => ({ name, email: "", phone: "" }));
+      }
+      if (data.scriptVersion) {
+        document.getElementById("backendVersionStamp").textContent = `Apps Script Backend: ${data.scriptVersion}`;
       }
       saveLocalCache();
       renderQuickJobPills();
       renderTradeDropdown();
       populateScheduleJobSelect();
     } catch (err) {
-      // Silent fallback to cached defaults when offline or unconfigured
+      // Silent fallback to cached defaults when offline
     }
   }
 
@@ -1262,9 +1362,18 @@
       `Please verify all work items above have been completed and job site has been cleaned and contact ${sup} with any questions.`;
   }
 
+  function generateWoNumber() {
+    const now = new Date();
+    const y = String(now.getFullYear()).slice(-2);
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    const rand = String(Math.floor(100 + Math.random() * 900));
+    return `WO-${y}${m}${d}-${rand}`;
+  }
+
   async function submitWorkOrder() {
-    const jobAddress = document.getElementById("woJobAddress").value.trim();
-    const date = document.getElementById("woDate").value;
+    const address = document.getElementById("woJobAddress").value.trim();
+    const completionDate = document.getElementById("woDate").value;
     const tradePartner = document.getElementById("woTradePartner").value;
     const supervisor = document.getElementById("woSupervisor").value;
     const specialInstructions = document.getElementById("woSpecialInstructions").value.trim();
@@ -1272,7 +1381,7 @@
       .map(i => i.value.trim())
       .filter(Boolean);
 
-    if (!jobAddress || !date || items.length === 0) {
+    if (!address || !completionDate || items.length === 0) {
       showToast("Please enter Job Address, Date, and at least 1 Work Item.");
       return;
     }
@@ -1281,28 +1390,38 @@
     btn.disabled = true;
     btn.textContent = "Submitting...";
 
+    const woNumber = generateWoNumber();
+    const creationDate = new Date().toLocaleDateString("en-US");
+    const workItems = items.map((it, idx) => `${idx + 1}. ${it}`).join("\n");
+
     const payload = {
-      jobAddress,
-      date,
+      type: "work_order",
+      woNumber,
+      creationDate,
+      completionDate,
+      address,
       tradePartner,
       supervisor,
-      items,
+      workItems,
       specialInstructions,
-      photos: state.woPhotos
+      deliveryMethod: "email",
+      photos: state.woPhotos.map(p => ({
+        base64: p.base64,
+        mimeType: p.mimeType,
+        description: ""
+      }))
     };
 
     try {
-      const res = await callBackend("createWorkOrder", payload);
-      showToast(`Work Order #${res.woNumber || ""} saved & synced!`);
+      const res = await callBackendPost(payload);
+      showToast(res.tradeNotice || `Work Order ${woNumber} saved & synced!`);
+      document.getElementById("woNumberBadge").textContent = woNumber;
       document.getElementById("woItemsContainer").innerHTML = "";
       addWoItemRow("");
       state.woPhotos = [];
       document.getElementById("woPhotoPreview").innerHTML = "";
-      if (res.nextWoNumber) {
-        document.getElementById("woNumberBadge").textContent = "WO #" + res.nextWoNumber;
-      }
     } catch (err) {
-      await queueOfflineAction("createWorkOrder", payload);
+      await queueOfflineAction(payload);
       showToast("Saved offline—will sync automatically when online.");
     } finally {
       btn.disabled = false;
@@ -1414,11 +1533,11 @@
   }
 
   async function uploadSitePhotos() {
-    const jobAddress = document.getElementById("photoJobAddress").value.trim();
+    const address = document.getElementById("photoJobAddress").value.trim();
     const category = document.getElementById("photoCategory").value;
     const notes = document.getElementById("photoNotes").value.trim();
 
-    if (!jobAddress || state.sitePhotos.length === 0) {
+    if (!address || state.sitePhotos.length === 0) {
       showToast("Select a Job Address and at least 1 photo.");
       return;
     }
@@ -1427,15 +1546,25 @@
     btn.disabled = true;
     btn.textContent = "Uploading...";
 
-    const payload = { jobAddress, category, notes, photos: state.sitePhotos };
+    const descPrefix = notes ? `${category}: ${notes}` : category;
+    const payload = {
+      type: "site_photo_catalog",
+      address,
+      photos: state.sitePhotos.map(p => ({
+        base64: p.base64,
+        mimeType: p.mimeType,
+        description: descPrefix
+      }))
+    };
+
     try {
-      await callBackend("uploadSitePhotos", payload);
+      await callBackendPost(payload);
       showToast(`${state.sitePhotos.length} photo(s) uploaded to Drive!`);
       state.sitePhotos = [];
       document.getElementById("sitePhotoPreview").innerHTML = "";
       document.getElementById("photoNotes").value = "";
     } catch (err) {
-      await queueOfflineAction("uploadSitePhotos", payload);
+      await queueOfflineAction(payload);
       showToast("Photos queued offline—will upload automatically when online.");
     } finally {
       btn.disabled = false;
@@ -1455,10 +1584,10 @@
     });
   }
 
-  async function queueOfflineAction(action, payload) {
+  async function queueOfflineAction(payload) {
     const db = await openQueueDb();
     const tx = db.transaction("queue", "readwrite");
-    tx.objectStore("queue").add({ action, payload, createdAt: Date.now() });
+    tx.objectStore("queue").add({ payload, createdAt: Date.now() });
     await new Promise(r => { tx.oncomplete = r; });
     checkOfflineQueueCount();
   }
@@ -1488,7 +1617,7 @@
 
       showToast(`Syncing ${items.length} queued item(s)...`);
       for (const item of items) {
-        await callBackend(item.action, item.payload);
+        await callBackendPost(item.payload);
         const delTx = db.transaction("queue", "readwrite");
         delTx.objectStore("queue").delete(item.id);
         await new Promise(r => { delTx.oncomplete = r; });
@@ -1543,8 +1672,8 @@
     renderScheduleStages(job);
 
     try {
-      const res = await callBackend("getJobSchedule", { jobAddress: job });
-      if (res && res.schedule && res.schedule.tasks) {
+      const res = await callBackendGet("get_job_schedule", { address: job });
+      if (res && res.found && res.schedule && res.schedule.tasks) {
         state.schedules[job] = res.schedule;
         document.getElementById("schedStartDate").value = res.schedule.startDate;
         saveLocalCache();
@@ -1666,11 +1795,19 @@
     const btn = document.getElementById("btnSaveSchedule");
     btn.disabled = true;
     btn.textContent = "Saving...";
+
+    const payload = {
+      action: "save_job_schedule",
+      jobKey: job,
+      address: job,
+      schedule: state.schedules[job]
+    };
+
     try {
-      await callBackend("saveJobSchedule", { jobAddress: job, schedule: state.schedules[job] });
+      await callBackendPost(payload);
       showToast(`Schedule for ${job} saved to Master Registry!`);
     } catch (err) {
-      await queueOfflineAction("saveJobSchedule", { jobAddress: job, schedule: state.schedules[job] });
+      await queueOfflineAction(payload);
       showToast("Schedule saved locally—will sync when online.");
     } finally {
       btn.disabled = false;
@@ -1694,44 +1831,113 @@
   }
 
   // =========================================================================
-  // JOB INFO TAB (FILES ONLY: PRINT, TEXT, EMAIL + STRICT VIEW-ONLY LINKS)
+  // JOB INFO TAB (IN-PORTAL DRILL-DOWN + [office] FILTER + PRINT / TEXT / EMAIL)
   // =========================================================================
-  async function loadJobInfoRoot() {
-    state.jobInfoPath = [{ id: "", name: "Job Documents" }];
-    await fetchJobInfoFolder("");
+  function isHiddenOrOfficeItem(name) {
+    if (!name) return true;
+    const clean = String(name).trim();
+    if (clean.startsWith(".") || clean.endsWith(".ini") || clean.endsWith(".ptn") || clean.endsWith(".ppinfocache")) {
+      return true;
+    }
+    if (/^\[office\]/i.test(clean) || /\[office\]/i.test(clean)) {
+      return true;
+    }
+    return false;
   }
 
-  async function fetchJobInfoFolder(folderId, folderName = null) {
-    if (folderName) {
-      state.jobInfoPath.push({ id: folderId, name: folderName });
-    }
-    state.currentJobInfoFolderId = folderId;
+  function isDriveFolderItem(item) {
+    return item.type === "folder" || item.isFolder === true || item.mimeType === "application/vnd.google-apps.folder";
+  }
 
-    const bc = document.getElementById("jobInfoBreadcrumb");
-    bc.innerHTML = state.jobInfoPath.map((p, idx) =>
-      `<span style="cursor:pointer; text-decoration:underline;" onclick="navigateJobInfoBreadcrumb(${idx})">${escapeHtml(p.name)}</span>`
-    ).join(" &rsaquo; ");
+  function loadJobInfoRoot() {
+    state.jobInfoPath = [{ type: "root", name: "Job Documents" }];
+    state.currentJobInfoItems = [
+      { type: "category", category: "new_homes", name: "New Homes", sub: "Active & Custom New Home Project Folders" },
+      { type: "category", category: "remodels", name: "Remodels", sub: "Residential & Commercial Remodel Project Folders" }
+    ];
+    renderJobInfoBreadcrumb();
+    renderJobInfoList();
+  }
+
+  async function refreshCurrentJobInfoFolder() {
+    const current = state.jobInfoPath[state.jobInfoPath.length - 1];
+    if (!current || current.type === "root") {
+      loadJobInfoRoot();
+      return;
+    }
+    if (current.type === "category") {
+      await openJobInfoCategory(current.category, current.name, false);
+    } else if (current.type === "folder") {
+      await fetchJobInfoFolder(current.id, current.name, false);
+    }
+  }
+
+  async function openJobInfoCategory(category, label, pushPath = true) {
+    if (pushPath) {
+      state.jobInfoPath.push({ type: "category", category, name: label });
+    }
+    renderJobInfoBreadcrumb();
+
+    const listEl = document.getElementById("jobInfoList");
+    listEl.innerHTML = `Loading ${escapeHtml(label)} folders...`;
+
+    try {
+      const res = await callBackendGet("get_job_info_categories", { category });
+      const rawJobs = res.jobs || [];
+      state.currentJobInfoItems = rawJobs
+        .filter(j => !isHiddenOrOfficeItem(j.name))
+        .map(j => ({
+          id: j.id,
+          type: "folder",
+          name: j.label || j.name,
+          rawName: j.name,
+          address: j.address || j.name,
+          jobNumber: j.jobNumber || "",
+          buyerName: j.buyerName || ""
+        }));
+      renderJobInfoList();
+    } catch (err) {
+      listEl.innerHTML = `<div style="color:var(--danger); font-size:0.9rem;">Unable to load ${escapeHtml(label)}: ${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  async function fetchJobInfoFolder(folderId, folderName, pushPath = true) {
+    if (pushPath) {
+      state.jobInfoPath.push({ type: "folder", id: folderId, name: folderName });
+    }
+    renderJobInfoBreadcrumb();
 
     const listEl = document.getElementById("jobInfoList");
     listEl.innerHTML = "Loading folder contents...";
 
     try {
-      const res = await callBackend("getJobInfoFiles", { folderId });
-      state.currentJobInfoItems = res.items || [];
+      const res = await callBackendGet("get_job_files", { folderId });
+      const rawItems = res.items || [];
+      // Strictly exclude any file or subfolder with [office] or hidden/system prefix
+      state.currentJobInfoItems = rawItems.filter(it => !isHiddenOrOfficeItem(it.name));
       renderJobInfoList();
     } catch (err) {
-      listEl.innerHTML = `<div style="color:var(--danger); font-size:0.9rem;">Unable to load Drive folder: ${escapeHtml(err.message)}</div>`;
+      listEl.innerHTML = `<div style="color:var(--danger); font-size:0.9rem;">Unable to load folder contents: ${escapeHtml(err.message)}</div>`;
     }
+  }
+
+  function renderJobInfoBreadcrumb() {
+    const bc = document.getElementById("jobInfoBreadcrumb");
+    bc.innerHTML = state.jobInfoPath.map((p, idx) =>
+      `<span style="cursor:pointer; text-decoration:underline; color:var(--navy);" onclick="navigateJobInfoBreadcrumb(${idx})">${escapeHtml(p.name)}</span>`
+    ).join(" &rsaquo; ");
   }
 
   function navigateJobInfoBreadcrumb(index) {
     const target = state.jobInfoPath[index];
     state.jobInfoPath = state.jobInfoPath.slice(0, index + 1);
-    fetchJobInfoFolder(target.id, null);
-  }
-
-  function isDriveFolderItem(item) {
-    return item.isFolder === true || item.mimeType === "application/vnd.google-apps.folder";
+    if (!target || target.type === "root") {
+      loadJobInfoRoot();
+    } else if (target.type === "category") {
+      openJobInfoCategory(target.category, target.name, false);
+    } else if (target.type === "folder") {
+      fetchJobInfoFolder(target.id, target.name, false);
+    }
   }
 
   function renderJobInfoList() {
@@ -1739,47 +1945,57 @@
     const items = state.currentJobInfoItems || [];
 
     if (!items.length) {
-      listEl.innerHTML = `<div style="color:var(--muted); font-size:0.9rem;">This folder is empty.</div>`;
+      listEl.innerHTML = `<div style="color:var(--muted); font-size:0.9rem; padding:10px 4px;">No visible files or folders found in this directory.</div>`;
       return;
     }
 
     listEl.innerHTML = items.map((item, idx) => {
-      const folder = isDriveFolderItem(item);
-      const icon = folder ? "&#128193;" : "&#128196;";
-      const subText = folder
-        ? "Folder"
-        : (item.modifiedDate ? `Updated ${escapeHtml(item.modifiedDate)}` : "Document");
-
-      if (folder) {
-        // FOLDERS NEVER DISPLAY PRINT, TEXT, OR EMAIL BUTTONS
+      if (item.type === "category") {
         return `
           <div class="file-item">
-            <div class="file-item-info" style="cursor:pointer;" onclick="fetchJobInfoFolder('${escapeJs(item.id)}', '${escapeJs(item.name)}')">
-              <span style="font-size:1.25rem;">${icon}</span>
+            <div class="file-item-info" style="cursor:pointer;" onclick="openJobInfoCategory('${escapeJs(item.category)}', '${escapeJs(item.name)}', true)">
+              <span style="font-size:1.35rem;">&#128193;</span>
               <div class="file-item-meta">
                 <span class="file-item-name">${escapeHtml(item.name)}</span>
-                <span class="file-item-sub">${subText}</span>
+                <span class="file-item-sub">${escapeHtml(item.sub || "Project Category")}</span>
               </div>
             </div>
             <div class="file-item-actions">
-              <button type="button" class="btn btn-secondary btn-xs" onclick="fetchJobInfoFolder('${escapeJs(item.id)}', '${escapeJs(item.name)}')">Open Folder</button>
+              <button type="button" class="btn btn-primary btn-xs" onclick="openJobInfoCategory('${escapeJs(item.category)}', '${escapeJs(item.name)}', true)">Open Folder</button>
             </div>
           </div>
         `;
       }
 
-      // FILES ONLY: VIEW, PRINT, TEXT, EMAIL
+      if (isDriveFolderItem(item)) {
+        // FOLDERS STAY INSIDE THE PORTAL (NO REDIRECT TO GOOGLE DRIVE)
+        return `
+          <div class="file-item">
+            <div class="file-item-info" style="cursor:pointer;" onclick="fetchJobInfoFolder('${escapeJs(item.id)}', '${escapeJs(item.name)}', true)">
+              <span style="font-size:1.3rem;">&#128193;</span>
+              <div class="file-item-meta">
+                <span class="file-item-name">${escapeHtml(item.name)}</span>
+                <span class="file-item-sub">Folder &bull; Tap to browse files in portal</span>
+              </div>
+            </div>
+            <div class="file-item-actions">
+              <button type="button" class="btn btn-secondary btn-xs" onclick="fetchJobInfoFolder('${escapeJs(item.id)}', '${escapeJs(item.name)}', true)">Open Folder</button>
+            </div>
+          </div>
+        `;
+      }
+
+      // FILES: SMALL PRINT, TEXT, AND EMAIL BUTTONS NEXT TO EACH FILE
       return `
         <div class="file-item">
           <div class="file-item-info">
-            <span style="font-size:1.25rem;">${icon}</span>
+            <span style="font-size:1.3rem;">&#128196;</span>
             <div class="file-item-meta">
               <span class="file-item-name">${escapeHtml(item.name)}</span>
-              <span class="file-item-sub">${subText}</span>
+              <span class="file-item-sub">Project File &bull; View-Only Share Ready</span>
             </div>
           </div>
           <div class="file-item-actions">
-            <button type="button" class="btn btn-secondary btn-xs" onclick="openJobInfoFileViewOnly(${idx})">View</button>
             <button type="button" class="btn btn-secondary btn-xs" onclick="printJobInfoFile(${idx})">Print</button>
             <button type="button" class="btn btn-gold btn-xs" onclick="openJobInfoShareModal(${idx}, 'text')">Text</button>
             <button type="button" class="btn btn-primary btn-xs" onclick="openJobInfoShareModal(${idx}, 'email')">Email</button>
@@ -1792,22 +2008,23 @@
   async function resolveStrictViewOnlyLink(item) {
     if (item.viewOnlyUrl) return item.viewOnlyUrl;
     try {
-      const res = await callBackend("getJobInfoViewOnlyLink", { fileId: item.id });
+      const res = await callBackendGet("get_view_only_link", { fileId: item.id });
       if (res && res.viewOnlyUrl) {
         item.viewOnlyUrl = res.viewOnlyUrl;
         return res.viewOnlyUrl;
       }
     } catch (e) {}
-    // Fallback to standard Drive view URL if backend endpoint isn't deployed yet
-    return item.url || `https://drive.google.com/file/d/${encodeURIComponent(item.id)}/view?usp=sharing`;
+    return `https://drive.google.com/file/d/${encodeURIComponent(item.id)}/view?usp=sharing`;
   }
 
-  async function openJobInfoFileViewOnly(idx) {
-    const item = state.currentJobInfoItems[idx];
-    if (!item || isDriveFolderItem(item)) return;
-    showToast("Opening view-only file...");
-    const viewUrl = await resolveStrictViewOnlyLink(item);
-    window.open(viewUrl, "_blank", "noopener");
+  function getActiveJobContextLabel() {
+    if (state.jobInfoPath.length > 2) {
+      return state.jobInfoPath[2].name;
+    }
+    if (state.jobInfoPath.length > 1) {
+      return state.jobInfoPath[state.jobInfoPath.length - 1].name;
+    }
+    return "BIDDISON Homes Project";
   }
 
   async function printJobInfoFile(idx) {
@@ -1815,16 +2032,13 @@
     if (!item || isDriveFolderItem(item)) return;
 
     showToast(`Preparing print view for ${item.name}...`);
-    const viewUrl = await resolveStrictViewOnlyLink(item);
+    const viewOnlyUrl = await resolveStrictViewOnlyLink(item);
     const embedPreviewUrl = `https://drive.google.com/file/d/${encodeURIComponent(item.id)}/preview`;
-    const activeJobContext = state.jobInfoPath.length > 1
-      ? state.jobInfoPath[state.jobInfoPath.length - 1].name
-      : "BIDDISON Homes Project Document";
+    const activeJobContext = getActiveJobContextLabel();
 
     const printWin = window.open("", "_blank");
     if (!printWin) {
-      showToast("Pop-up blocked—opening file directly to print.");
-      window.open(viewUrl, "_blank", "noopener");
+      showToast("Pop-up blocked—please allow pop-ups for this site to print.");
       return;
     }
 
@@ -1859,11 +2073,11 @@
         <div class="print-bar">
           <div>
             <h1>BIDDISON HOMES — ${escapeHtml(item.name)}</h1>
-            <p>${escapeHtml(activeJobContext)} &bull; Strict View-Only Copy</p>
+            <p>${escapeHtml(activeJobContext)} &bull; View-Only Print Copy</p>
           </div>
           <div class="print-actions">
-            <button class="p-btn p-btn-sec" onclick="window.open('${escapeJs(viewUrl)}', '_blank')">Open in Drive</button>
-            <button class="p-btn" onclick="window.print()">Print Document</button>
+            <button class="p-btn p-btn-sec" onclick="window.close()">Close</button>
+            <button class="p-btn" onclick="window.print()">Print Now</button>
           </div>
         </div>
         <iframe src="${embedPreviewUrl}" onload="setTimeout(() => { try { window.print(); } catch(e) {} }, 900)"></iframe>
@@ -1898,6 +2112,7 @@
 
     state.activeShareFile = item;
     state.activeShareMode = mode;
+    state.activeShareViewOnlyUrl = "";
 
     populateJiTradePartnerDropdown();
     document.getElementById("jiTradePartnerSelect").value = "";
@@ -1905,99 +2120,149 @@
     document.getElementById("jiRecipientEmail").value = "";
     document.getElementById("jiRecipientPhone").value = "";
     document.getElementById("jiModalFileName").textContent = item.name;
+    document.getElementById("jiViewOnlyLinkBox").textContent = "Setting strict view-only permission on Google Drive...";
 
     const isEmail = mode === "email";
     document.getElementById("jiModalTitle").textContent = isEmail
-      ? "Email Job Document (View-Only)"
-      : "Text / SMS Job Document (View-Only)";
+      ? "Email Job File (View-Only Link)"
+      : "Text Job File (Copy / Paste or SMS)";
     document.getElementById("jiEmailFieldGroup").style.display = isEmail ? "flex" : "none";
     document.getElementById("jiPhoneFieldGroup").style.display = isEmail ? "none" : "flex";
     document.getElementById("jiSubjectGroup").style.display = isEmail ? "flex" : "none";
+    document.getElementById("jiEmailActionsRow").style.display = isEmail ? "grid" : "none";
+    document.getElementById("jiTextActionsRow").style.display = isEmail ? "none" : "block";
 
-    const submitBtn = document.getElementById("jiModalSubmitBtn");
-    submitBtn.textContent = isEmail ? "Send View-Only Email" : "Open Text / SMS";
-    submitBtn.className = isEmail ? "btn btn-primary btn-block" : "btn btn-gold btn-block";
+    const jobContext = getActiveJobContextLabel();
+    document.getElementById("jiSubject").value = `BIDDISON Homes — ${jobContext}: ${item.name}`;
 
-    const folderContext = state.jobInfoPath.length > 1
-      ? state.jobInfoPath[state.jobInfoPath.length - 1].name
-      : "Project";
-
-    document.getElementById("jiSubject").value = `BIDDISON Homes — ${folderContext}: ${item.name}`;
-    document.getElementById("jiMessageBody").value = [
-      `Hello,`,
-      ``,
-      `Please review the attached project document for ${folderContext}: ${item.name}.`,
-      ``,
-      `Please contact James Johnson or Mark Biddison at BIDDISON Homes with any questions.`,
-      ``,
-      `Thank you,`,
-      `BIDDISON Homes`
-    ].join("\n");
+    if (isEmail) {
+      document.getElementById("jiMessageBody").value = [
+        `Hello,`,
+        ``,
+        `Please review the project file for ${jobContext}: ${item.name}.`,
+        `This file is shared as view-only so you can view or print it directly.`,
+        ``,
+        `Please contact James Johnson or Mark Biddison at BIDDISON Homes with any questions.`,
+        ``,
+        `Thank you,`,
+        `BIDDISON Homes`
+      ].join("\n");
+    } else {
+      document.getElementById("jiMessageBody").value = [
+        `BIDDISON HOMES — ${jobContext}`,
+        `File: ${item.name} (View-Only)`,
+        `Please review this file and contact James Johnson or Mark Biddison with any questions.`
+      ].join("\n");
+    }
 
     document.getElementById("jobInfoShareModal").classList.add("open");
+
+    // Immediately enforce view-only permissions on the Drive file & populate the link
+    const securedUrl = await resolveStrictViewOnlyLink(item);
+    state.activeShareViewOnlyUrl = securedUrl;
+    document.getElementById("jiViewOnlyLinkBox").textContent = securedUrl;
   }
 
   function closeJobInfoShareModal() {
     document.getElementById("jobInfoShareModal").classList.remove("open");
     state.activeShareFile = null;
+    state.activeShareViewOnlyUrl = "";
   }
 
-  async function submitJobInfoShare() {
+  function buildFullShareTextWithLink() {
+    const messageBody = document.getElementById("jiMessageBody").value.trim();
+    const link = state.activeShareViewOnlyUrl || "";
+    return link ? `${messageBody}\n\nView-Only File Link:\n${link}` : messageBody;
+  }
+
+  function updateJiTextPreview() {
+    // Hook preserved if live preview expansion is needed
+  }
+
+  async function submitJobInfoEmail() {
     const item = state.activeShareFile;
     if (!item) return;
 
-    const mode = state.activeShareMode;
+    const toEmail = document.getElementById("jiRecipientEmail").value.trim();
     const recipientName = document.getElementById("jiRecipientName").value.trim();
-    const recipientEmail = document.getElementById("jiRecipientEmail").value.trim();
-    const recipientPhone = document.getElementById("jiRecipientPhone").value.trim();
     const subject = document.getElementById("jiSubject").value.trim();
-    const messageBody = document.getElementById("jiMessageBody").value.trim();
+    const note = document.getElementById("jiMessageBody").value.trim();
 
-    if (mode === "email" && !recipientEmail) {
+    if (!toEmail) {
       showToast("Please enter a recipient email address.");
       return;
     }
 
     const submitBtn = document.getElementById("jiModalSubmitBtn");
     submitBtn.disabled = true;
-    submitBtn.textContent = "Securing View-Only Link...";
+    submitBtn.textContent = "Sending Email...";
 
     try {
-      const viewOnlyUrl = await resolveStrictViewOnlyLink(item);
-      const fullBodyWithLink = `${messageBody}\n\nView-Only Document Link:\n${viewOnlyUrl}`;
-
-      if (mode === "email") {
-        submitBtn.textContent = "Sending Email...";
-        await callBackend("sendJobInfoEmail", {
-          fileId: item.id,
-          fileName: item.name,
-          recipientName,
-          recipientEmail,
-          subject: subject || `BIDDISON Homes — ${item.name}`,
-          messageBody,
-          viewOnlyUrl
-        });
-        showToast(`View-only email sent to ${recipientEmail}!`);
-        closeJobInfoShareModal();
-      } else {
-        // Mobile SMS handoff + clipboard copy backup for desktop browsers
-        try {
-          await navigator.clipboard.writeText(fullBodyWithLink);
-        } catch (e) {}
-
-        const cleanPhone = recipientPhone.replace(/[^\d+]/g, "");
-        const smsSep = /iPad|iPhone|iPod/.test(navigator.userAgent) ? "&" : "?";
-        const smsUri = `sms:${cleanPhone}${smsSep}body=${encodeURIComponent(fullBodyWithLink)}`;
-        showToast("View-only link copied! Opening Messages...");
-        closeJobInfoShareModal();
-        window.location.href = smsUri;
-      }
+      const viewOnlyUrl = state.activeShareViewOnlyUrl || await resolveStrictViewOnlyLink(item);
+      await callBackendPost({
+        action: "email_drive_file",
+        fileId: item.id,
+        fileName: item.name,
+        fileUrl: viewOnlyUrl,
+        recipientName,
+        toEmail,
+        subject: subject || `BIDDISON Homes Shared File: ${item.name}`,
+        note
+      });
+      showToast(`View-only email sent immediately to ${toEmail}!`);
+      closeJobInfoShareModal();
     } catch (err) {
-      showToast(`Unable to share file: ${err.message}`);
+      showToast(`Unable to send email: ${err.message}`);
     } finally {
       submitBtn.disabled = false;
-      submitBtn.textContent = mode === "email" ? "Send View-Only Email" : "Open Text / SMS";
+      submitBtn.textContent = "Send Email Immediately";
     }
+  }
+
+  async function copyJobInfoTextToClipboard() {
+    const item = state.activeShareFile;
+    if (!item) return;
+
+    if (!state.activeShareViewOnlyUrl) {
+      state.activeShareViewOnlyUrl = await resolveStrictViewOnlyLink(item);
+      document.getElementById("jiViewOnlyLinkBox").textContent = state.activeShareViewOnlyUrl;
+    }
+
+    const fullText = buildFullShareTextWithLink();
+    try {
+      await navigator.clipboard.writeText(fullText);
+      showToast("Copied! Ready to paste into any text message.");
+    } catch (err) {
+      // Fallback textarea selection copy
+      const ta = document.createElement("textarea");
+      ta.value = fullText;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      showToast("Copied! Ready to paste into any text message.");
+    }
+  }
+
+  async function launchJobInfoSmsApp() {
+    const item = state.activeShareFile;
+    if (!item) return;
+
+    if (!state.activeShareViewOnlyUrl) {
+      state.activeShareViewOnlyUrl = await resolveStrictViewOnlyLink(item);
+    }
+
+    const fullText = buildFullShareTextWithLink();
+    try {
+      await navigator.clipboard.writeText(fullText);
+    } catch (e) {}
+
+    const recipientPhone = document.getElementById("jiRecipientPhone").value.trim().replace(/[^\d+]/g, "");
+    const smsSep = /iPad|iPhone|iPod/.test(navigator.userAgent) ? "&" : "?";
+    const smsUri = `sms:${recipientPhone}${smsSep}body=${encodeURIComponent(fullText)}`;
+    showToast("View-only link copied! Opening Messages...");
+    closeJobInfoShareModal();
+    window.location.href = smsUri;
   }
 
   // =========================================================================

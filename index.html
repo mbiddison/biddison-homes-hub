@@ -78,7 +78,7 @@
       display: none;
     }
 
-    /* MODAL OVERLAY FOR FILE EMAIL / TEXT / OVERRIDE CONFIRM */
+    /* MODAL OVERLAY FOR FILE EMAIL / TEXT / PREVIEW / OVERRIDE CONFIRM */
     .modal-overlay {
       position: fixed;
       inset: 0;
@@ -100,6 +100,14 @@
       border: 1px solid var(--border-color);
     }
 
+    .modal-card.preview-modal-card {
+      max-width: 820px;
+      height: 85vh;
+      display: flex;
+      flex-direction: column;
+      padding: 14px 16px;
+    }
+
     .modal-header {
       display: flex;
       justify-content: space-between;
@@ -107,12 +115,16 @@
       margin-bottom: 12px;
       padding-bottom: 8px;
       border-bottom: 1px solid #e2e8f0;
+      gap: 8px;
     }
 
     .modal-title {
       font-size: 1.05rem;
       font-weight: 700;
       color: var(--primary-navy);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .btn-modal-close {
@@ -128,6 +140,7 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      flex-shrink: 0;
     }
 
     header {
@@ -670,11 +683,31 @@
       border-radius: 4px;
     }
 
+    .drive-nav-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding: 8px 10px;
+      background-color: #f1f5f9;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+    }
+
+    .drive-breadcrumb {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--primary-navy);
+      word-break: break-word;
+    }
+
     .drive-file-list {
       display: flex;
       flex-direction: column;
       gap: 8px;
-      margin-top: 12px;
+      margin-top: 10px;
     }
 
     .drive-file-card {
@@ -682,8 +715,8 @@
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
-      gap: 10px;
-      padding: 12px;
+      gap: 8px;
+      padding: 10px 12px;
       background-color: var(--input-bg);
       border: 1px solid var(--border-color);
       border-radius: 6px;
@@ -694,21 +727,22 @@
     .drive-file-title-wrap {
       display: flex;
       align-items: center;
-      flex: 1 1 220px;
+      flex: 1 1 200px;
       min-width: 0;
       word-break: break-word;
+      font-size: 0.88rem;
     }
 
     .drive-file-actions {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       flex-wrap: wrap;
     }
 
     .btn-file-act {
-      padding: 6px 10px;
-      font-size: 0.78rem;
+      padding: 5px 9px;
+      font-size: 0.76rem;
       font-weight: 700;
       border-radius: 5px;
       border: 1px solid var(--border-color);
@@ -718,7 +752,7 @@
       text-decoration: none;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: 3px;
     }
 
     .btn-file-act:hover {
@@ -736,7 +770,7 @@
     }
 
     .file-icon-tag {
-      font-size: 0.75rem;
+      font-size: 0.72rem;
       font-weight: 700;
       padding: 2px 6px;
       border-radius: 4px;
@@ -1289,17 +1323,32 @@
     </div>
   </div>
 
-  <!-- MODAL: EMAIL A FILE (FILES ONLY) -->
+  <!-- MODAL: IN-APP FILE PREVIEW & DIRECT PRINT -->
+  <div id="file-preview-modal" class="modal-overlay">
+    <div class="modal-card preview-modal-card">
+      <div class="modal-header">
+        <div class="modal-title" id="preview-modal-filename">📄 Document Preview</div>
+        <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+          <button type="button" id="btn-preview-print-now" class="btn-file-act btn-file-open">🖨️ Print</button>
+          <a id="btn-preview-open-external" href="#" target="_blank" class="btn-file-act">Drive ↗</a>
+          <button type="button" id="btn-close-preview-modal" class="btn-modal-close" aria-label="Close">✖</button>
+        </div>
+      </div>
+      <iframe id="file-preview-iframe" src="about:blank" style="width:100%; flex:1; border:1px solid #cbd5e1; border-radius:6px; background:#f8fafc;"></iframe>
+    </div>
+  </div>
+
+  <!-- MODAL: EMAIL A FILE (FILES ONLY - VIEW-ONLY LINK) -->
   <div id="file-email-modal" class="modal-overlay">
     <div class="modal-card">
       <div class="modal-header">
-        <div class="modal-title">✉️ Email File</div>
+        <div class="modal-title">✉️ Email View-Only File Link</div>
         <button type="button" id="btn-close-email-modal" class="btn-modal-close">✖</button>
       </div>
       <div style="font-size:0.85rem; color:var(--primary-navy); font-weight:700; margin-bottom:12px;" id="email-modal-filename"></div>
       <form id="file-email-form">
         <div class="form-group">
-          <label for="email-modal-contact-select">Quick-Select Contact (Optional)</label>
+          <label for="email-modal-contact-select">Quick-Select Recipient (Optional)</label>
           <select id="email-modal-contact-select" class="form-control">
             <option value="">-- Choose Trade Partner or Supervisor --</option>
           </select>
@@ -1312,17 +1361,17 @@
           <label for="email-modal-note">Message / Note (Optional)</label>
           <textarea id="email-modal-note" class="form-control" rows="3" placeholder="Add an optional note..."></textarea>
         </div>
-        <button type="submit" id="btn-send-file-email" class="btn-submit" style="margin-top:0;">Send File via Email</button>
+        <button type="submit" id="btn-send-file-email" class="btn-submit" style="margin-top:0;">Send View-Only Link via Email</button>
       </form>
       <div id="email-modal-status" class="status-box"></div>
     </div>
   </div>
 
-  <!-- MODAL: TEXT A FILE (FILES ONLY) -->
+  <!-- MODAL: TEXT A FILE (FILES ONLY - VIEW-ONLY LINK) -->
   <div id="file-sms-modal" class="modal-overlay">
     <div class="modal-card">
       <div class="modal-header">
-        <div class="modal-title">💬 Text File Link</div>
+        <div class="modal-title">💬 Text View-Only File Link</div>
         <button type="button" id="btn-close-sms-modal" class="btn-modal-close">✖</button>
       </div>
       <div style="font-size:0.85rem; color:var(--primary-navy); font-weight:700; margin-bottom:12px;" id="sms-modal-filename"></div>
@@ -1337,7 +1386,7 @@
         <input type="tel" id="sms-modal-phone" class="form-control" placeholder="e.g., 2105551234">
       </div>
       <div class="form-group">
-        <label for="sms-modal-body">Text Message Preview</label>
+        <label for="sms-modal-body">Text Message Preview (View-Only Link)</label>
         <textarea id="sms-modal-body" class="form-control" rows="4"></textarea>
       </div>
       <a id="btn-launch-file-sms" class="btn-sms-launch" href="#">📲 Tap to Open &amp; Send Text Message</a>
@@ -1519,9 +1568,12 @@
         </div>
 
         <div id="ji-file-container" style="display:none; margin-top: 16px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 8px;">
-            <label style="font-size:0.9rem; font-weight:700; color:var(--primary-navy);">Shared Project Documents:</label>
-            <a id="ji-open-drive-master" href="#" target="_blank" class="btn-secondary" style="text-decoration:none;">Open Main Folder in Drive ↗</a>
+          <div class="drive-nav-bar">
+            <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:0;">
+              <button type="button" id="btn-ji-folder-back" class="btn-secondary" style="display:none; padding:5px 10px;">← Back</button>
+              <span id="ji-folder-breadcrumb" class="drive-breadcrumb">Shared Project Documents</span>
+            </div>
+            <a id="ji-open-drive-master" href="#" target="_blank" class="btn-secondary" style="text-decoration:none; padding:5px 10px;">Drive ↗</a>
           </div>
 
           <div id="ji-file-list" class="drive-file-list"></div>
@@ -1738,6 +1790,12 @@
 
         <!-- SUB-PANEL B: COMPANY REPORTS & MANUALS DRIVE LIST -->
         <div id="rep-drive-panel" style="display:none;">
+          <div id="rep-nav-bar" class="drive-nav-bar" style="display:none;">
+            <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:0;">
+              <button type="button" id="btn-rep-folder-back" class="btn-secondary" style="padding:5px 10px;">← Back</button>
+              <span id="rep-folder-breadcrumb" class="drive-breadcrumb"></span>
+            </div>
+          </div>
           <div id="rep-file-list" class="drive-file-list">
             <div style="font-size:0.88rem; color:var(--text-muted);">Loading files from Google Drive...</div>
           </div>
@@ -1781,6 +1839,8 @@
     var jiLookupMode = "address";
     var spLookupMode = "address";
     var schedLookupMode = "address";
+    var jiFolderStack = [];
+    var repFolderStack = [];
 
     var DB_NAME = "BiddisonHubOfflineVault";
     var DB_VERSION = 1;
@@ -2380,13 +2440,14 @@
       document.getElementById('btn-copy-summary').addEventListener('click', function() { copyToClipboard('wo-summary-text', 'Work Order summary copied!'); });
       document.getElementById('btn-sp-copy-summary').addEventListener('click', function() { copyToClipboard('sp-summary-text', 'Site photo summary copied!'); });
 
-      // Job Info Category & 3-Tab Sort/Format (Address / Job # / Name)
+      // Job Info Category, 3-Tab Sort/Format & In-App Folder Drill-Down Back Button
       document.getElementById('btn-cat-new-homes').addEventListener('click', function() { loadJobInfoCategory('new_homes', this); });
       document.getElementById('btn-cat-remodels').addEventListener('click', function() { loadJobInfoCategory('remodels', this); });
       document.getElementById('btn-ji-mode-address').addEventListener('click', function() { setJiLookupMode('address'); });
       document.getElementById('btn-ji-mode-job').addEventListener('click', function() { setJiLookupMode('job'); });
       document.getElementById('btn-ji-mode-name').addEventListener('click', function() { setJiLookupMode('name'); });
       document.getElementById('ji-job-select').addEventListener('change', loadJobFiles);
+      document.getElementById('btn-ji-folder-back').addEventListener('click', navigateBackJiFolder);
 
       // Site Photos 3-Tab Sort/Format (Address / Job # / Name)
       document.getElementById('btn-sp-mode-address').addEventListener('click', function() { setSpLookupMode('address'); });
@@ -2407,13 +2468,32 @@
       document.getElementById('btn-rep-vacation').addEventListener('click', function() { showVacationTrackerTab(this); });
       document.getElementById('btn-rep-company').addEventListener('click', function() { loadReportsCategory('company_reports', this); });
       document.getElementById('btn-rep-manuals').addEventListener('click', function() { loadReportsCategory('manuals', this); });
+      document.getElementById('btn-rep-folder-back').addEventListener('click', navigateBackRepFolder);
       document.getElementById('vacay-year-select').addEventListener('change', loadVacationTrackerData);
       document.getElementById('btn-vacay-refresh').addEventListener('click', loadVacationTrackerData);
     }
 
     // ========================================================================
-    // FILE-ONLY ACTIONS: PRINT, EMAIL & TEXT (NEVER SHOWN ON FOLDERS)
+    // FILE-ONLY ACTIONS: VIEW, PRINT, EMAIL & TEXT (VIEW-ONLY LINKS)
     // ========================================================================
+    function getViewOnlyFileUrl(item) {
+      if (!item) return "#";
+      if (item.viewOnlyUrl) return item.viewOnlyUrl;
+      var rawUrl = (item.url || "").toString();
+      if (!item.id) return rawUrl || "#";
+      var mime = (item.mimeType || "").toLowerCase();
+      if (mime === "application/vnd.google-apps.document") {
+        return "https://docs.google.com/document/d/" + encodeURIComponent(item.id) + "/view";
+      }
+      if (mime === "application/vnd.google-apps.spreadsheet") {
+        return "https://docs.google.com/spreadsheets/d/" + encodeURIComponent(item.id) + "/view";
+      }
+      if (mime === "application/vnd.google-apps.presentation") {
+        return "https://docs.google.com/presentation/d/" + encodeURIComponent(item.id) + "/view";
+      }
+      return "https://drive.google.com/file/d/" + encodeURIComponent(item.id) + "/view?usp=sharing";
+    }
+
     function getPrintableFileUrl(item) {
       if (!item || !item.id) return item ? item.url : "#";
       var mime = (item.mimeType || "").toLowerCase();
@@ -2429,15 +2509,57 @@
       return "https://drive.google.com/file/d/" + encodeURIComponent(item.id) + "/preview";
     }
 
+    function openInAppFilePreview(item) {
+      if (!item || item.type !== "file") return;
+      var previewUrl = getPrintableFileUrl(item);
+      document.getElementById('preview-modal-filename').innerText = '📄 ' + item.name;
+      document.getElementById('btn-preview-open-external').href = getViewOnlyFileUrl(item);
+      var iframe = document.getElementById('file-preview-iframe');
+      iframe.src = previewUrl;
+      document.getElementById('file-preview-modal').style.display = 'flex';
+    }
+
     function openPrintFileView(item) {
       if (!item || item.type !== "file") return;
-      var printUrl = getPrintableFileUrl(item);
-      window.open(printUrl, "_blank");
+      var previewUrl = getPrintableFileUrl(item);
+      document.getElementById('preview-modal-filename').innerText = '🖨️ Print Preview: ' + item.name;
+      document.getElementById('btn-preview-open-external').href = getViewOnlyFileUrl(item);
+      var iframe = document.getElementById('file-preview-iframe');
+      iframe.onload = function() {
+        try {
+          iframe.contentWindow.focus();
+          iframe.contentWindow.print();
+        } catch (err) {}
+        iframe.onload = null;
+      };
+      iframe.src = previewUrl;
+      document.getElementById('file-preview-modal').style.display = 'flex';
     }
 
     function initFileShareModals() {
       var emailModal = document.getElementById('file-email-modal');
       var smsModal = document.getElementById('file-sms-modal');
+      var previewModal = document.getElementById('file-preview-modal');
+
+      document.getElementById('btn-close-preview-modal').addEventListener('click', function() {
+        previewModal.style.display = 'none';
+        document.getElementById('file-preview-iframe').src = 'about:blank';
+      });
+      previewModal.addEventListener('click', function(e) {
+        if (e.target === previewModal) {
+          previewModal.style.display = 'none';
+          document.getElementById('file-preview-iframe').src = 'about:blank';
+        }
+      });
+      document.getElementById('btn-preview-print-now').addEventListener('click', function() {
+        var iframe = document.getElementById('file-preview-iframe');
+        try {
+          iframe.contentWindow.focus();
+          iframe.contentWindow.print();
+        } catch (err) {
+          window.open(iframe.src, '_blank');
+        }
+      });
 
       document.getElementById('btn-close-email-modal').addEventListener('click', function() {
         emailModal.style.display = 'none';
@@ -2475,14 +2597,15 @@
         var note = document.getElementById('email-modal-note').value.trim();
         var sendBtn = document.getElementById('btn-send-file-email');
         var statusEl = document.getElementById('email-modal-status');
+        var viewOnlyLink = getViewOnlyFileUrl(activeModalFile);
 
         if (!toEmail) return;
 
         sendBtn.disabled = true;
-        sendBtn.innerText = 'Sending File...';
+        sendBtn.innerText = 'Sending View-Only Link...';
         statusEl.className = 'status-box status-loading';
         statusEl.style.display = 'block';
-        statusEl.innerText = 'Sending email via BIDDISON Homes...';
+        statusEl.innerText = 'Sending view-only file link via BIDDISON Homes...';
 
         fetch(withPin(""), {
           method: "POST",
@@ -2492,7 +2615,8 @@
             action: "email_drive_file",
             fileId: activeModalFile.id,
             fileName: activeModalFile.name,
-            fileUrl: activeModalFile.url,
+            fileUrl: viewOnlyLink,
+            viewOnly: true,
             toEmail: toEmail,
             note: note
           })
@@ -2500,7 +2624,7 @@
         .then(function(res) { return res.json(); })
         .then(function(data) {
           sendBtn.disabled = false;
-          sendBtn.innerText = 'Send File via Email';
+          sendBtn.innerText = 'Send View-Only Link via Email';
 
           if (data && data.error === "Unauthorized") {
             emailModal.style.display = 'none';
@@ -2510,7 +2634,7 @@
 
           if (data && data.status === "success") {
             statusEl.className = 'status-box status-success';
-            statusEl.innerText = data.message || ('File emailed to ' + toEmail + '.');
+            statusEl.innerText = data.message || ('View-only file link emailed to ' + toEmail + '.');
           } else {
             statusEl.className = 'status-box status-error';
             statusEl.innerText = (data && data.message) ? data.message : 'Unable to email file.';
@@ -2518,7 +2642,7 @@
         })
         .catch(function() {
           sendBtn.disabled = false;
-          sendBtn.innerText = 'Send File via Email';
+          sendBtn.innerText = 'Send View-Only Link via Email';
           statusEl.className = 'status-box status-error';
           statusEl.innerText = 'Network error sending email. Check connection.';
         });
@@ -2584,14 +2708,15 @@
         }
       });
 
-      var defaultText = 'BIDDISON HOMES | Shared File:\n' + item.name + '\n' + item.url;
+      var viewOnlyLink = getViewOnlyFileUrl(item);
+      var defaultText = 'BIDDISON HOMES | Shared File (View-Only):\n' + item.name + '\n' + viewOnlyLink;
       document.getElementById('sms-modal-body').value = defaultText;
       updateFileSmsHref();
 
       document.getElementById('file-sms-modal').style.display = 'flex';
     }
 
-    function createDriveItemCard(item) {
+    function createDriveItemCard(item, context) {
       var card = document.createElement('div');
       card.className = 'drive-file-card';
 
@@ -2601,20 +2726,46 @@
       var titleWrap = document.createElement('div');
       titleWrap.className = 'drive-file-title-wrap';
       titleWrap.innerHTML = '<span class="file-icon-tag">' + iconTag + '</span><strong>' + escapeHtml(item.name) + '</strong>';
+      if (isFolder) {
+        titleWrap.style.cursor = 'pointer';
+        titleWrap.addEventListener('click', function() {
+          if (context === 'reports') {
+            drillIntoRepFolder(item.id, item.name);
+          } else {
+            drillIntoJiFolder(item.id, item.name);
+          }
+        });
+      }
       card.appendChild(titleWrap);
 
       var actionsWrap = document.createElement('div');
       actionsWrap.className = 'drive-file-actions';
 
-      var openLink = document.createElement('a');
-      openLink.href = item.url;
-      openLink.target = '_blank';
-      openLink.className = 'btn-file-act btn-file-open';
-      openLink.innerText = 'Open ↗';
-      actionsWrap.appendChild(openLink);
+      if (isFolder) {
+        // Folders stay strictly inside the app when drilled down
+        var openFolderBtn = document.createElement('button');
+        openFolderBtn.type = 'button';
+        openFolderBtn.className = 'btn-file-act btn-file-open';
+        openFolderBtn.innerText = 'Open ▸';
+        openFolderBtn.addEventListener('click', function() {
+          if (context === 'reports') {
+            drillIntoRepFolder(item.id, item.name);
+          } else {
+            drillIntoJiFolder(item.id, item.name);
+          }
+        });
+        actionsWrap.appendChild(openFolderBtn);
+      } else {
+        // Individual files: View, Print, Email (View-Only), Text (View-Only) on the same line
+        var viewBtn = document.createElement('button');
+        viewBtn.type = 'button';
+        viewBtn.className = 'btn-file-act btn-file-open';
+        viewBtn.innerText = '👁️ View';
+        viewBtn.addEventListener('click', function() {
+          openInAppFilePreview(item);
+        });
+        actionsWrap.appendChild(viewBtn);
 
-      // Print, Email & Text buttons ONLY for files (NEVER for folders)
-      if (!isFolder && item.type === 'file') {
         var printBtn = document.createElement('button');
         printBtn.type = 'button';
         printBtn.className = 'btn-file-act';
@@ -2902,6 +3053,7 @@
         select.value = prevVal;
       } else if (prevVal) {
         select.value = "";
+        jiFolderStack = [];
         document.getElementById('ji-file-container').style.display = 'none';
       }
 
@@ -2920,6 +3072,7 @@
 
       var select = document.getElementById('ji-job-select');
       select.innerHTML = '<option value="">-- Loading Folders from Drive... --</option>';
+      jiFolderStack = [];
       document.getElementById('ji-file-container').style.display = 'none';
       cachedJobInfoFolders = [];
 
@@ -2942,16 +3095,29 @@
         });
     }
 
-    function loadJobFiles() {
-      var folderId = document.getElementById('ji-job-select').value;
+    function updateJiNavHeader() {
+      var backBtn = document.getElementById('btn-ji-folder-back');
+      var crumbEl = document.getElementById('ji-folder-breadcrumb');
+      if (!backBtn || !crumbEl) return;
+
+      if (jiFolderStack.length > 1) {
+        backBtn.style.display = 'inline-block';
+      } else {
+        backBtn.style.display = 'none';
+      }
+
+      if (jiFolderStack.length > 0) {
+        crumbEl.innerText = jiFolderStack.map(function(f) { return f.name; }).join(' › ');
+      } else {
+        crumbEl.innerText = 'Shared Project Documents';
+      }
+    }
+
+    function fetchAndRenderJiFolder(folderId) {
       var fileContainer = document.getElementById('ji-file-container');
       var fileList = document.getElementById('ji-file-list');
 
-      if (!folderId) {
-        fileContainer.style.display = 'none';
-        return;
-      }
-
+      updateJiNavHeader();
       fileList.innerHTML = '<div style="font-size:0.88rem; color:var(--text-muted);">Fetching folder contents...</div>';
       fileContainer.style.display = 'block';
 
@@ -2963,21 +3129,52 @@
             return;
           }
           if (data.status === "success") {
-            document.getElementById('ji-open-drive-master').href = data.folderUrl;
+            if (data.folderUrl) {
+              document.getElementById('ji-open-drive-master').href = data.folderUrl;
+            }
             fileList.innerHTML = '';
 
             if (data.items && data.items.length > 0) {
               data.items.forEach(function(item) {
-                fileList.appendChild(createDriveItemCard(item));
+                fileList.appendChild(createDriveItemCard(item, 'job_info'));
               });
             } else {
-              fileList.innerHTML = '<div style="font-size:0.88rem; color:var(--text-muted); padding:10px;">No shared subfolders or files available in this job directory.</div>';
+              fileList.innerHTML = '<div style="font-size:0.88rem; color:var(--text-muted); padding:10px;">No subfolders or files available in this folder.</div>';
             }
           }
         })
         .catch(function() {
           fileList.innerHTML = '<div style="font-size:0.88rem; color:var(--danger-red); padding:10px;">Error loading folder contents.</div>';
         });
+    }
+
+    function loadJobFiles() {
+      var select = document.getElementById('ji-job-select');
+      var folderId = select.value;
+      var fileContainer = document.getElementById('ji-file-container');
+
+      if (!folderId) {
+        jiFolderStack = [];
+        fileContainer.style.display = 'none';
+        return;
+      }
+
+    var selectedText = select.options[select.selectedIndex] ? select.options[select.selectedIndex].textContent : 'Job Folder';
+      jiFolderStack = [{ id: folderId, name: selectedText }];
+      fetchAndRenderJiFolder(folderId);
+    }
+
+    function drillIntoJiFolder(folderId, folderName) {
+      if (!folderId) return;
+      jiFolderStack.push({ id: folderId, name: folderName || 'Subfolder' });
+      fetchAndRenderJiFolder(folderId);
+    }
+
+    function navigateBackJiFolder() {
+      if (jiFolderStack.length <= 1) return;
+      jiFolderStack.pop();
+      var prev = jiFolderStack[jiFolderStack.length - 1];
+      fetchAndRenderJiFolder(prev.id);
     }
 
     // ========================================================================
@@ -2996,4 +3193,1718 @@
       { id: 9, short: "Stg 9", name: "Stage 9 / Complete: Quality Walk & Handover" }
     ];
 
-    var SCHED_MILESTONES = [{"id":1,"stage":0,"name":"Clear Lot / Permit","col":0,"row":2,"preds":[],"insp":false},{"id":2,"stage":0,"name":"Set T-Pole","col":1,"row":0,"preds":[1],"insp":false},{"id":3,"stage":0,"name":"Call Inspec (T-Pole)","col":2,"row":0,"preds":[2],"insp":true},{"id":4,"stage":0,"name":"City Inspec (T-Pole)","col":3,"row":0,"preds":[3],"insp":true},{"id":5,"stage":0,"name":"Utility Inspec (If Applicable)","col":4,"row":0,"preds":[4],"insp":true},{"id":6,"stage":0,"name":"Meter Set","col":5,"row":0,"preds":[5],"insp":false},{"id":7,"stage":0,"name":"Order Windows @ Start Date","col":1,"row":1,"preds":[1],"insp":false},{"id":8,"stage":0,"name":"House & Lot Stake","col":1,"row":2,"preds":[1],"insp":false},{"id":9,"stage":0,"name":"Scrape Lot","col":2,"row":2,"preds":[8],"insp":false},{"id":10,"stage":0,"name":"Set Forms","col":3,"row":2,"preds":[9],"insp":false},{"id":11,"stage":0,"name":"Form Survey","col":4,"row":3,"preds":[10],"insp":true},{"id":12,"stage":0,"name":"Plum Rough","col":4,"row":2,"preds":[10],"insp":false},{"id":13,"stage":0,"name":"Tap & Water Line","col":5,"row":4,"preds":[12],"insp":false},{"id":14,"stage":0,"name":"Sewer & Water Line Inspec","col":6,"row":4,"preds":[13],"insp":true},{"id":15,"stage":0,"name":"Plum Inspec","col":5,"row":2,"preds":[12],"insp":true},{"id":16,"stage":0,"name":"Backfill","col":6,"row":2,"preds":[15],"insp":false},{"id":17,"stage":0,"name":"Cables / Steel","col":7,"row":2,"preds":[16],"insp":false},{"id":18,"stage":0,"name":"Headers","col":8,"row":1,"preds":[17],"insp":false},{"id":19,"stage":0,"name":"Tub Box Sleeve / R.I. Punch","col":8,"row":2,"preds":[17],"insp":false},{"id":20,"stage":0,"name":"Island Pipe","col":8,"row":3,"preds":[17],"insp":false},{"id":21,"stage":0,"name":"Punch Slab","col":9,"row":2,"preds":[18,19,20],"insp":false},{"id":22,"stage":0,"name":"City & Engineer Inspec","col":10,"row":2,"preds":[21],"insp":true},{"id":23,"stage":0,"name":"Order Exterior Doors","col":2,"row":5,"preds":[8],"insp":false},{"id":24,"stage":0,"name":"Release @ Start Date","col":2,"row":6,"preds":[23],"insp":false},{"id":25,"stage":1,"name":"Place Slab","col":11,"row":2,"preds":[11,22],"insp":false},{"id":26,"stage":1,"name":"Slab Survey","col":12,"row":0,"preds":[25],"insp":true},{"id":27,"stage":1,"name":"Rough Grade (Upper)","col":12,"row":1,"preds":[25],"insp":false},{"id":28,"stage":1,"name":"Remove Forms","col":11,"row":4,"preds":[25],"insp":false},{"id":29,"stage":1,"name":"Rough Grade (Lower)","col":12,"row":4,"preds":[28],"insp":false},{"id":30,"stage":1,"name":"Drop Frame 1 & Subfloor","col":12,"row":2,"preds":[25],"insp":false},{"id":31,"stage":1,"name":"Frame","col":13,"row":2,"preds":[6,30],"insp":false},{"id":32,"stage":1,"name":"Drop Frame 2","col":14,"row":2,"preds":[31],"insp":false},{"id":33,"stage":1,"name":"Drop Windows","col":15,"row":1,"preds":[7,32],"insp":false},{"id":34,"stage":1,"name":"Plywood, Lumber & Sheathing","col":15,"row":2,"preds":[32],"insp":false},{"id":35,"stage":1,"name":"Release Exterior Doors","col":15,"row":4,"preds":[23],"insp":false},{"id":36,"stage":2,"name":"Cornice","col":16,"row":2,"preds":[33,34],"insp":false},{"id":37,"stage":2,"name":"Drop Deck","col":17,"row":2,"preds":[35,36],"insp":false},{"id":38,"stage":2,"name":"Deck","col":18,"row":2,"preds":[37],"insp":false},{"id":39,"stage":2,"name":"Install Ext. Doors","col":19,"row":0,"preds":[37],"insp":false},{"id":40,"stage":2,"name":"Release Tub","col":19,"row":1,"preds":[38],"insp":false},{"id":41,"stage":2,"name":"Drop Tub","col":20,"row":1,"preds":[40],"insp":false},{"id":42,"stage":2,"name":"Release Fireplace","col":19,"row":2,"preds":[38],"insp":false},{"id":43,"stage":2,"name":"Drop Fireplace","col":20,"row":2,"preds":[42],"insp":false},{"id":44,"stage":2,"name":"CPS Gas Inspec","col":21,"row":2,"preds":[43],"insp":true},{"id":45,"stage":2,"name":"Plum. Top Out","col":19,"row":3,"preds":[38],"insp":false},{"id":46,"stage":2,"name":"Felt","col":19,"row":4,"preds":[38],"insp":false},{"id":47,"stage":2,"name":"AC Rough","col":20,"row":4,"preds":[46],"insp":false},{"id":48,"stage":2,"name":"Drop Shingles","col":19,"row":5,"preds":[38],"insp":false},{"id":49,"stage":2,"name":"Roof","col":20,"row":5,"preds":[48],"insp":false},{"id":50,"stage":2,"name":"Paint 1 & 2 (Exterior)","col":19,"row":6,"preds":[38],"insp":false},{"id":51,"stage":2,"name":"Confirm O.C. Selects Online","col":19,"row":7,"preds":[38],"insp":false},{"id":52,"stage":2,"name":"Walk Int. Trim","col":19,"row":8,"preds":[38],"insp":false},{"id":53,"stage":2,"name":"Measure Cabinets","col":19,"row":9,"preds":[38],"insp":false},{"id":54,"stage":2,"name":"Frame Clean","col":18,"row":10,"preds":[38],"insp":false},{"id":55,"stage":2,"name":"Release Garage Doors","col":19,"row":10,"preds":[54],"insp":false},{"id":56,"stage":3,"name":"Elec Rough","col":22,"row":4,"preds":[45,47,49],"insp":false},{"id":57,"stage":3,"name":"Prewire","col":23,"row":3,"preds":[39,56],"insp":false},{"id":58,"stage":3,"name":"Frame Punch","col":23,"row":4,"preds":[56],"insp":false},{"id":59,"stage":3,"name":"Shingles Clean","col":23,"row":5,"preds":[49],"insp":false},{"id":60,"stage":3,"name":"Sweep-Out","col":24,"row":4,"preds":[57,58,59],"insp":false},{"id":61,"stage":3,"name":"Termite & Tubing","col":24,"row":5,"preds":[60],"insp":false},{"id":62,"stage":3,"name":"Release Sheetrock","col":24,"row":6,"preds":[56,61],"insp":false},{"id":63,"stage":3,"name":"Poly Seal","col":25,"row":4,"preds":[60],"insp":false},{"id":64,"stage":3,"name":"Inspec Water Intrusion Frame","col":26,"row":3,"preds":[44,63],"insp":true},{"id":65,"stage":3,"name":"Drop Sheetrock","col":26,"row":5,"preds":[62,64],"insp":false},{"id":66,"stage":3,"name":"Order Tile","col":26,"row":7,"preds":[51],"insp":false},{"id":67,"stage":4,"name":"Build Service / CPS Online Release","col":28,"row":0,"preds":[64],"insp":false},{"id":68,"stage":4,"name":"Stucco / Stone","col":27,"row":1,"preds":[50,64],"insp":false},{"id":69,"stage":4,"name":"Brick Clean","col":28,"row":1,"preds":[68],"insp":false},{"id":70,"stage":4,"name":"Insulation","col":27,"row":2,"preds":[41,64],"insp":false},{"id":71,"stage":4,"name":"T&P & Reinspec Frame","col":28,"row":2,"preds":[70],"insp":true},{"id":72,"stage":4,"name":"Sheetrock","col":29,"row":2,"preds":[65,71],"insp":false},{"id":73,"stage":4,"name":"Texture","col":30,"row":2,"preds":[72],"insp":false},{"id":74,"stage":4,"name":"Garage Doors","col":29,"row":3,"preds":[55],"insp":false},{"id":75,"stage":4,"name":"Drop Trim","col":29,"row":4,"preds":[52],"insp":false},{"id":76,"stage":5,"name":"Sheetrock Clear","col":31,"row":2,"preds":[69,73,74],"insp":false},{"id":77,"stage":5,"name":"Cut Flat Work","col":32,"row":1,"preds":[27,29],"insp":false},{"id":78,"stage":5,"name":"Trim 1","col":32,"row":4,"preds":[75,76],"insp":false},{"id":79,"stage":5,"name":"Release Hardware","col":33,"row":6,"preds":[78],"insp":false},{"id":80,"stage":5,"name":"Schedule Blown Insulation","col":32,"row":7,"preds":[78],"insp":false},{"id":81,"stage":6,"name":"Form Flatwork","col":34,"row":1,"preds":[77],"insp":false},{"id":82,"stage":6,"
+    var SCHED_MILESTONES = [{"id":1,"stage":0,"name":"Clear Lot / Permit","col":0,"row":2,"preds":[],"insp":false},{"id":2,"stage":0,"name":"Set T-Pole","col":1,"row":0,"preds":[1],"insp":false},{"id":3,"stage":0,"name":"Call Inspec (T-Pole)","col":2,"row":0,"preds":[2],"insp":true},{"id":4,"stage":0,"name":"City Inspec (T-Pole)","col":3,"row":0,"preds":[3],"insp":true},{"id":5,"stage":0,"name":"Utility Inspec (If Applicable)","col":4,"row":0,"preds":[4],"insp":true},{"id":6,"stage":0,"name":"Meter Set","col":5,"row":0,"preds":[5],"insp":false},{"id":7,"stage":0,"name":"Order Windows @ Start Date","col":1,"row":1,"preds":[1],"insp":false},{"id":8,"stage":0,"name":"House & Lot Stake","col":1,"row":2,"preds":[1],"insp":false},{"id":9,"stage":0,"name":"Scrape Lot","col":2,"row":2,"preds":[8],"insp":false},{"id":10,"stage":0,"name":"Set Forms","col":3,"row":2,"preds":[9],"insp":false},{"id":11,"stage":0,"name":"Form Survey","col":4,"row":3,"preds":[10],"insp":true},{"id":12,"stage":0,"name":"Plum Rough","col":4,"row":2,"preds":[10],"insp":false},{"id":13,"stage":0,"name":"Tap & Water Line","col":5,"row":4,"preds":[12],"insp":false},{"id":14,"stage":0,"name":"Sewer & Water Line Inspec","col":6,"row":4,"preds":[13],"insp":true},{"id":15,"stage":0,"name":"Plum Inspec","col":5,"row":2,"preds":[12],"insp":true},{"id":16,"stage":0,"name":"Backfill","col":6,"row":2,"preds":[15],"insp":false},{"id":17,"stage":0,"name":"Cables / Steel","col":7,"row":2,"preds":[16],"insp":false},{"id":18,"stage":0,"name":"Headers","col":8,"row":1,"preds":[17],"insp":false},{"id":19,"stage":0,"name":"Tub Box Sleeve / R.I. Punch","col":8,"row":2,"preds":[17],"insp":false},{"id":20,"stage":0,"name":"Island Pipe","col":8,"row":3,"preds":[17],"insp":false},{"id":21,"stage":0,"name":"Punch Slab","col":9,"row":2,"preds":[18,19,20],"insp":false},{"id":22,"stage":0,"name":"City & Engineer Inspec","col":10,"row":2,"preds":[21],"insp":true},{"id":23,"stage":0,"name":"Order Exterior Doors","col":2,"row":5,"preds":[8],"insp":false},{"id":24,"stage":0,"name":"Release @ Start Date","col":2,"row":6,"preds":[23],"insp":false},{"id":25,"stage":1,"name":"Place Slab","col":11,"row":2,"preds":[11,22],"insp":false},{"id":26,"stage":1,"name":"Slab Survey","col":12,"row":0,"preds":[25],"insp":true},{"id":27,"stage":1,"name":"Rough Grade (Upper)","col":12,"row":1,"preds":[25],"insp":false},{"id":28,"stage":1,"name":"Remove Forms","col":11,"row":4,"preds":[25],"insp":false},{"id":29,"stage":1,"name":"Rough Grade (Lower)","col":12,"row":4,"preds":[28],"insp":false},{"id":30,"stage":1,"name":"Drop Frame 1 & Subfloor","col":12,"row":2,"preds":[25],"insp":false},{"id":31,"stage":1,"name":"Frame","col":13,"row":2,"preds":[6,30],"insp":false},{"id":32,"stage":1,"name":"Drop Frame 2","col":14,"row":2,"preds":[31],"insp":false},{"id":33,"stage":1,"name":"Drop Windows","col":15,"row":1,"preds":[7,32],"insp":false},{"id":34,"stage":1,"name":"Plywood, Lumber & Sheathing","col":15,"row":2,"preds":[32],"insp":false},{"id":35,"stage":1,"name":"Release Exterior Doors","col":15,"row":4,"preds":[23],"insp":false},{"id":36,"stage":2,"name":"Cornice","col":16,"row":2,"preds":[33,34],"insp":false},{"id":37,"stage":2,"name":"Drop Deck","col":17,"row":2,"preds":[35,36],"insp":false},{"id":38,"stage":2,"name":"Deck","col":18,"row":2,"preds":[37],"insp":false},{"id":39,"stage":2,"name":"Install Ext. Doors","col":19,"row":0,"preds":[37],"insp":false},{"id":40,"stage":2,"name":"Release Tub","col":19,"row":1,"preds":[38],"insp":false},{"id":41,"stage":2,"name":"Drop Tub","col":20,"row":1,"preds":[40],"insp":false},{"id":42,"stage":2,"name":"Release Fireplace","col":19,"row":2,"preds":[38],"insp":false},{"id":43,"stage":2,"name":"Drop Fireplace","col":20,"row":2,"preds":[42],"insp":false},{"id":44,"stage":2,"name":"CPS Gas Inspec","col":21,"row":2,"preds":[43],"insp":true},{"id":45,"stage":2,"name":"Plum. Top Out","col":19,"row":3,"preds":[38],"insp":false},{"id":46,"stage":2,"name":"Felt","col":19,"row":4,"preds":[38],"insp":false},{"id":47,"stage":2,"name":"AC Rough","col":20,"row":4,"preds":[46],"insp":false},{"id":48,"stage":2,"name":"Drop Shingles","col":19,"row":5,"preds":[38],"insp":false},{"id":49,"stage":2,"name":"Roof","col":20,"row":5,"preds":[48],"insp":false},{"id":50,"stage":2,"name":"Paint 1 & 2 (Exterior)","col":19,"row":6,"preds":[38],"insp":false},{"id":51,"stage":2,"name":"Confirm O.C. Selects Online","col":19,"row":7,"preds":[38],"insp":false},{"id":52,"stage":2,"name":"Walk Int. Trim","col":19,"row":8,"preds":[38],"insp":false},{"id":53,"stage":2,"name":"Measure Cabinets","col":19,"row":9,"preds":[38],"insp":false},{"id":54,"stage":2,"name":"Frame Clean","col":18,"row":10,"preds":[38],"insp":false},{"id":55,"stage":2,"name":"Release Garage Doors","col":19,"row":10,"preds":[54],"insp":false},{"id":56,"stage":3,"name":"Elec Rough","col":22,"row":4,"preds":[45,47,49],"insp":false},{"id":57,"stage":3,"name":"Prewire","col":23,"row":3,"preds":[39,56],"insp":false},{"id":58,"stage":3,"name":"Frame Punch","col":23,"row":4,"preds":[56],"insp":false},{"id":59,"stage":3,"name":"Shingles Clean","col":23,"row":5,"preds":[49],"insp":false},{"id":60,"stage":3,"name":"Sweep-Out","col":24,"row":4,"preds":[57,58,59],"insp":false},{"id":61,"stage":3,"name":"Termite & Tubing","col":24,"row":5,"preds":[60],"insp":false},{"id":62,"stage":3,"name":"Release Sheetrock","col":24,"row":6,"preds":[56,61],"insp":false},{"id":63,"stage":3,"name":"Poly Seal","col":25,"row":4,"preds":[60],"insp":false},{"id":64,"stage":3,"name":"Inspec Water Intrusion Frame","col":26,"row":3,"preds":[44,63],"insp":true},{"id":65,"stage":3,"name":"Drop Sheetrock","col":26,"row":5,"preds":[62,64],"insp":false},{"id":66,"stage":3,"name":"Order Tile","col":26,"row":7,"preds":[51],"insp":false},{"id":67,"stage":4,"name":"Build Service / CPS Online Release","col":28,"row":0,"preds":[64],"insp":false},{"id":68,"stage":4,"name":"Stucco / Stone","col":27,"row":1,"preds":[50,64],"insp":false},{"id":69,"stage":4,"name":"Brick Clean","col":28,"row":1,"preds":[68],"insp":false},{"id":70,"stage":4,"name":"Insulation","col":27,"row":2,"preds":[41,64],"insp":false},{"id":71,"stage":4,"name":"T&P & Reinspec Frame","col":28,"row":2,"preds":[70],"insp":true},{"id":72,"stage":4,"name":"Sheetrock","col":29,"row":2,"preds":[65,71],"insp":false},{"id":73,"stage":4,"name":"Texture","col":30,"row":2,"preds":[72],"insp":false},{"id":74,"stage":4,"name":"Garage Doors","col":29,"row":3,"preds":[55],"insp":false},{"id":75,"stage":4,"name":"Drop Trim","col":29,"row":4,"preds":[52],"insp":false},{"id":76,"stage":5,"name":"Sheetrock Clear","col":31,"row":2,"preds":[69,73,74],"insp":false},{"id":77,"stage":5,"name":"Cut Flat Work","col":32,"row":1,"preds":[27,29],"insp":false},{"id":78,"stage":5,"name":"Trim 1","col":32,"row":4,"preds":[75,76],"insp":false},{"id":79,"stage":5,"name":"Release Hardware","col":33,"row":6,"preds":[78],"insp":false},{"id":80,"stage":5,"name":"Schedule Blown Insulation","col":32,"row":7,"preds":[78],"insp":false},{"id":81,"stage":6,"name":"Form Flatwork","col":34,"row":1,"preds":[77],"insp":false},{"id":82,"stage":6,"name":"Plaster","col":35,"row":0,"preds":[81],"insp":false},{"id":83,"stage":6,"name":"Pour Flatwork","col":36,"row":1,"preds":[81],"insp":false},{"id":84,"stage":6,"name":"Final Clean 1","col":35,"row":2,"preds":[83],"insp":false},{"id":85,"stage":6,"name":"Drop & Install Cabinets","col":34,"row":3,"preds":[53,76],"insp":false},{"id":86,"stage":6,"name":"Measure Bath & Kitchen Counter Top","col":34,"row":5,"preds":[85],"insp":false},{"id":87,"stage":6,"name":"Paint 2 (Interior)","col":35,"row":4,"preds":[78,85],"insp":false},{"id":88,"stage":6,"name":"AC Trim","col":36,"row":3,"preds":[87],"insp":false},{"id":89,"stage":6,"name":"Elec Trim","col":37,"row":2,"preds":[87,88],"insp":false},{"id":90,"stage":6,"name":"Prewire Trim","col":37,"row":4,"preds":[87],"insp":false},{"id":91,"stage":6,"name":"Tile","col":36,"row":5,"preds":[66,87],"insp":false},{"id":92,"stage":6,"name":"Install Counter Tops","col":38,"row":6,"preds":[86],"insp":false},{"id":93,"stage":7,"name":"Final Grade","col":39,"row":1,"preds":[82,83],"insp":false},{"id":94,"stage":7,"name":"Gutters","col":40,"row":1,"preds":[93],"insp":false},{"id":95,"stage":7,"name":"Fence","col":40,"row":2,"preds":[93],"insp":false},{"id":96,"stage":7,"name":"Elect Inspec","col":39,"row":3,"preds":[89],"insp":true},{"id":97,"stage":7,"name":"Vinyl","col":39,"row":4,"preds":[96],"insp":false},{"id":98,"stage":7,"name":"Plum Trim","col":40,"row":4,"preds":[97],"insp":false},{"id":99,"stage":7,"name":"Trim II","col":40,"row":5,"preds":[79,90,92,98],"insp":false},{"id":100,"stage":7,"name":"Back Splash for Counters","col":40,"row":6,"preds":[91,92],"insp":false},{"id":101,"stage":7,"name":"S/R Repairs","col":41,"row":5,"preds":[98,99],"insp":false},{"id":102,"stage":7,"name":"Final Clean I","col":42,"row":5,"preds":[101],"insp":false},{"id":103,"stage":7,"name":"Measure Mirror & Shower Door","col":40,"row":7,"preds":[92],"insp":false},{"id":104,"stage":7,"name":"Install Mirrors & Shower Door","col":41,"row":7,"preds":[103],"insp":false},{"id":105,"stage":7,"name":"Carpet","col":43,"row":4,"preds":[80,100,102,104],"insp":false},{"id":106,"stage":8,"name":"Sprinkler System","col":44,"row":2,"preds":[95],"insp":false},{"id":107,"stage":8,"name":"Landscape","col":45,"row":2,"preds":[106],"insp":false},{"id":108,"stage":8,"name":"Order Final Survey","col":46,"row":2,"preds":[26,67,107],"insp":false},{"id":109,"stage":8,"name":"Release & Install Front Door","col":46,"row":3,"preds":[105],"insp":false},{"id":110,"stage":8,"name":"Final Clean II","col":45,"row":4,"preds":[105],"insp":false},{"id":111,"stage":8,"name":"Paint V (Final Touch-Up)","col":46,"row":4,"preds":[109,110],"insp":false},{"id":112,"stage":8,"name":"Paint IV","col":44,"row":5,"preds":[105],"insp":false},{"id":113,"stage":8,"name":"Ceiling Fans","col":45,"row":5,"preds":[112],"insp":false},{"id":114,"stage":8,"name":"Release & Install Appliances","col":45,"row":6,"preds":[112],"insp":false},{"id":115,"stage":8,"name":"Screens & Adjust Windows","col":45,"row":7,"preds":[112],"insp":false},{"id":116,"stage":8,"name":"Veritas Energy Final","col":47,"row":4,"preds":[111,113,114,115],"insp":true},{"id":117,"stage":9,"name":"Quality Asso Walk","col":48,"row":4,"preds":[94,116],"insp":true},{"id":118,"stage":9,"name":"Complete","col":49,"row":4,"preds":[108,117],"insp":false}];
+
+    var schedMap = {};
+    var schedSuccMap = {};
+    SCHED_MILESTONES.forEach(function(m) {
+      schedMap[m.id] = m;
+      schedSuccMap[m.id] = [];
+    });
+    SCHED_MILESTONES.forEach(function(m) {
+      m.preds.forEach(function(p) {
+        if (schedSuccMap[p]) schedSuccMap[p].push(m.id);
+      });
+    });
+
+    var activeSchedRecord = null;
+    var activeSchedJobKey = "";
+    var schedState = {
+      completed: {},
+      overridden: {},
+      dates: {},
+      notes: {}
+    };
+    var schedActiveView = "checklist";
+    var schedFilterStatus = "all";
+    var schedFilterQuery = "";
+    var schedOpenStages = { 0: true };
+    var schedExpandedMs = {};
+    var schedSelectedNodeId = null;
+    var schedPendingOverrideId = null;
+    var schedZoom = 1.0;
+    var schedSaveTimer = null;
+
+    function normalizeSchedulePayload(raw) {
+      var clean = {
+        completed: {},
+        overridden: {},
+        dates: {},
+        notes: {}
+      };
+      if (!raw || typeof raw !== "object") return clean;
+
+      if (raw.completed && typeof raw.completed === "object") {
+        Object.keys(raw.completed).forEach(function(k) {
+          if (raw.completed[k]) {
+            var numId = parseInt(String(k).replace(/^t/i, ""), 10);
+            if (!isNaN(numId)) clean.completed[numId] = true;
+          }
+        });
+      }
+      if (Array.isArray(raw.completedIds)) {
+        raw.completedIds.forEach(function(idVal) {
+          var numId = parseInt(idVal, 10);
+          if (!isNaN(numId)) clean.completed[numId] = true;
+        });
+      }
+      if (raw.overridden && typeof raw.overridden === "object") {
+        Object.keys(raw.overridden).forEach(function(k) {
+          if (raw.overridden[k]) {
+            var numId = parseInt(String(k).replace(/^t/i, ""), 10);
+            if (!isNaN(numId)) clean.overridden[numId] = true;
+          }
+        });
+      }
+      if (raw.dates && typeof raw.dates === "object") {
+        Object.keys(raw.dates).forEach(function(k) {
+          var numId = parseInt(String(k).replace(/^t/i, ""), 10);
+          if (!isNaN(numId) && raw.dates[k]) clean.dates[numId] = raw.dates[k];
+        });
+      }
+      if (raw.notes && typeof raw.notes === "object") {
+        Object.keys(raw.notes).forEach(function(k) {
+          var numId = parseInt(String(k).replace(/^t/i, ""), 10);
+          if (!isNaN(numId) && raw.notes[k]) clean.notes[numId] = raw.notes[k];
+        });
+      }
+      return clean;
+    }
+
+    function setSchedSyncBadge(state, text) {
+      var el = document.getElementById('sched-sync-badge');
+      if (!el) return;
+      el.className = 'sched-sync-badge' + (state ? (' ' + state) : '');
+      el.innerText = text;
+    }
+
+    function initSchedulingModule() {
+      document.getElementById('btn-sched-view-checklist').addEventListener('click', function() {
+        setSchedView('checklist');
+      });
+      document.getElementById('btn-sched-view-flowchart').addEventListener('click', function() {
+        setSchedView('flowchart');
+      });
+
+      document.getElementById('sched-drawer-toggle').addEventListener('click', function() {
+        document.getElementById('sched-drawer-body').classList.toggle('open');
+      });
+
+      document.getElementById('sched-ms-search').addEventListener('input', function() {
+        schedFilterQuery = this.value.trim().toLowerCase();
+        renderSchedChecklist();
+      });
+      document.getElementById('btn-sched-ms-clear').addEventListener('click', function() {
+        document.getElementById('sched-ms-search').value = '';
+        schedFilterQuery = '';
+        renderSchedChecklist();
+      });
+
+      document.querySelectorAll('#sched-status-chips .btn-sched-chip').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          document.querySelectorAll('#sched-status-chips .btn-sched-chip').forEach(function(b) { b.classList.remove('active'); });
+          btn.classList.add('active');
+          schedFilterStatus = btn.getAttribute('data-filter') || 'all';
+          renderSchedChecklist();
+        });
+      });
+
+      document.getElementById('btn-sched-save-now').addEventListener('click', function() {
+        saveCurrentJobScheduleToCloud(true);
+      });
+      document.getElementById('btn-sched-export-csv').addEventListener('click', exportScheduleCsv);
+      document.getElementById('btn-sched-reset').addEventListener('click', function() {
+        if (!activeSchedJobKey) return;
+        if (confirm('Reset all schedule checkmarks, overrides, dates, and notes for ' + activeSchedRecord.address + '?')) {
+          schedState = { completed: {}, overridden: {}, dates: {}, notes: {} };
+          schedSelectedNodeId = null;
+          persistLocalSchedState();
+          refreshAllSchedViews();
+          saveCurrentJobScheduleToCloud(true);
+        }
+      });
+
+      var ovModal = document.getElementById('sched-override-modal');
+      function closeOvModal() {
+        ovModal.style.display = 'none';
+        schedPendingOverrideId = null;
+      }
+      document.getElementById('btn-close-override-modal').addEventListener('click', closeOvModal);
+      document.getElementById('btn-cancel-override').addEventListener('click', closeOvModal);
+      ovModal.addEventListener('click', function(e) {
+        if (e.target === ovModal) closeOvModal();
+      });
+      document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && ovModal.style.display === 'flex') {
+          closeOvModal();
+        }
+      });
+      document.getElementById('btn-confirm-override').addEventListener('click', function() {
+        if (schedPendingOverrideId) {
+          var targetId = schedPendingOverrideId;
+          closeOvModal();
+          applyMilestoneComplete(targetId, true);
+        }
+      });
+
+      document.getElementById('btn-fc-zoom-out').addEventListener('click', function() {
+        schedZoom = Math.max(0.45, Math.round((schedZoom - 0.15) * 100) / 100);
+        renderSchedFlowchart();
+      });
+      document.getElementById('btn-fc-zoom-in').addEventListener('click', function() {
+        schedZoom = Math.min(1.6, Math.round((schedZoom + 0.15) * 100) / 100);
+        renderSchedFlowchart();
+      });
+      document.getElementById('btn-fc-zoom-100').addEventListener('click', function() {
+        schedZoom = 1.0;
+        renderSchedFlowchart();
+      });
+      document.getElementById('btn-fc-zoom-fit').addEventListener('click', function() {
+        var vp = document.getElementById('fc-viewport');
+        var w = vp ? vp.clientWidth : 360;
+        schedZoom = Math.max(0.42, Math.min(1.0, Math.round((w / 1450) * 100) / 100));
+        renderSchedFlowchart();
+      });
+      document.getElementById('btn-fc-close-bar').addEventListener('click', function() {
+        schedSelectedNodeId = null;
+        renderSchedFlowchart();
+      });
+      document.getElementById('btn-fc-toggle-done').addEventListener('click', function() {
+        if (schedSelectedNodeId) handleMilestoneToggleRequest(schedSelectedNodeId);
+      });
+      document.getElementById('btn-fc-create-wo').addEventListener('click', function() {
+        if (schedSelectedNodeId) launchWorkOrderFromMilestone(schedSelectedNodeId);
+      });
+      document.getElementById('btn-fc-jump-list').addEventListener('click', function() {
+        if (!schedSelectedNodeId) return;
+        var m = schedMap[schedSelectedNodeId];
+        if (!m) return;
+        schedOpenStages[m.stage] = true;
+        schedExpandedMs[m.id] = true;
+        setSchedView('checklist');
+        setTimeout(function() {
+          var rowEl = document.getElementById('ms-row-' + m.id);
+          if (rowEl) rowEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 60);
+      });
+
+      var jumpsEl = document.getElementById('fc-stage-jumps');
+      SCHED_STAGES.forEach(function(st) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn-fc-jump';
+        b.innerText = st.short;
+        b.addEventListener('click', function() {
+          var firstInStage = SCHED_MILESTONES.find(function(x) { return x.stage === st.id; });
+          var vp = document.getElementById('fc-viewport');
+          if (firstInStage && vp) {
+            var targetX = Math.max(0, (firstInStage.col * 152) * schedZoom - 12);
+            vp.scrollTo({ left: targetX, behavior: 'smooth' });
+          }
+        });
+        jumpsEl.appendChild(b);
+      });
+    }
+
+    function setSchedView(view) {
+      schedActiveView = view;
+      document.getElementById('btn-sched-view-checklist').classList.toggle('active', view === 'checklist');
+      document.getElementById('btn-sched-view-flowchart').classList.toggle('active', view === 'flowchart');
+      document.getElementById('sched-checklist-panel').style.display = (view === 'checklist') ? 'block' : 'none';
+      document.getElementById('sched-flowchart-panel').style.display = (view === 'flowchart') ? 'block' : 'none';
+      if (view === 'flowchart') {
+        renderSchedFlowchart();
+      }
+    }
+
+    function getJobKeyForRecord(rec) {
+      if (!rec) return "";
+      var job = (rec.jobNumber || "").trim();
+      var addr = (rec.address || "").trim();
+      return job ? ("JOB-" + job) : ("ADDR-" + addr);
+    }
+
+    function persistLocalSchedState() {
+      if (!activeSchedJobKey) return;
+      try {
+        localStorage.setItem('biddison_sched_' + activeSchedJobKey, JSON.stringify(schedState));
+      } catch (e) {}
+    }
+
+    function scheduleAutoSaveToCloud() {
+      persistLocalSchedState();
+      setSchedSyncBadge('saving', '⏳ Unsaved changes...');
+      if (schedSaveTimer) clearTimeout(schedSaveTimer);
+      schedSaveTimer = setTimeout(function() {
+        saveCurrentJobScheduleToCloud(false);
+      }, 900);
+    }
+
+    function saveCurrentJobScheduleToCloud(isManual) {
+      if (!activeSchedRecord || !activeSchedJobKey) return;
+      if (schedSaveTimer) {
+        clearTimeout(schedSaveTimer);
+        schedSaveTimer = null;
+      }
+      setSchedSyncBadge('saving', '⏳ Saving...');
+
+      var doneCount = Object.keys(schedState.completed || {}).filter(function(k) { return schedState.completed[k]; }).length;
+      var payload = {
+        action: "save_job_schedule",
+        jobKey: activeSchedJobKey,
+        address: activeSchedRecord.address || "",
+        jobNumber: activeSchedRecord.jobNumber || "",
+        clientName: activeSchedRecord.name || "",
+        completedCount: doneCount,
+        totalMilestones: SCHED_MILESTONES.length,
+        schedule: schedState
+      };
+
+      fetch(withPin(""), {
+        method: "POST",
+        mode: "cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      })
+      .then(function(res) { return res.json(); })
+      .then(function(data) {
+        if (data && data.error === "Unauthorized") {
+          handleUnauthorized();
+          return;
+        }
+        if (data && data.status === "success") {
+          setSchedSyncBadge('saved', '☁️ Saved');
+          if (isManual) alert('Schedule saved to Master Sheet for ' + activeSchedRecord.address + '.');
+        } else {
+          setSchedSyncBadge('offline', '⚠️ Saved Locally');
+        }
+      })
+      .catch(function() {
+        setSchedSyncBadge('offline', '⚠️ Offline (Saved Locally)');
+      });
+    }
+
+    function onSchedJobSelect() {
+      var selectedAddr = document.getElementById('sched-job-select').value;
+      var workspace = document.getElementById('sched-workspace');
+
+      if (!selectedAddr) {
+        activeSchedRecord = null;
+        activeSchedJobKey = "";
+        workspace.style.display = 'none';
+        setSchedSyncBadge('', 'Select a Job');
+        return;
+      }
+
+      var rec = (cachedAddressRecords || []).find(function(r) { return r.address === selectedAddr; }) || {
+        address: selectedAddr,
+        jobNumber: "",
+        name: ""
+      };
+      activeSchedRecord = rec;
+      activeSchedJobKey = getJobKeyForRecord(rec);
+      schedSelectedNodeId = null;
+
+      schedState = { completed: {}, overridden: {}, dates: {}, notes: {} };
+      try {
+        var cachedRaw = localStorage.getItem('biddison_sched_' + activeSchedJobKey);
+        if (cachedRaw) {
+          schedState = normalizeSchedulePayload(JSON.parse(cachedRaw));
+        }
+      } catch (e) {}
+
+      workspace.style.display = 'block';
+      refreshAllSchedViews();
+      setSchedSyncBadge('saving', '⏳ Loading Cloud...');
+
+      var q = "endpoint=get_job_schedule&jobKey=" + encodeURIComponent(activeSchedJobKey) +
+              "&address=" + encodeURIComponent(rec.address || "") +
+              "&jobNumber=" + encodeURIComponent(rec.jobNumber || "");
+
+      fetch(withPin(q))
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+          if (data && data.error === "Unauthorized") {
+            handleUnauthorized();
+            return;
+          }
+          if (data && data.status === "success") {
+            if (data.found && data.schedule) {
+              schedState = normalizeSchedulePayload(data.schedule);
+              persistLocalSchedState();
+              refreshAllSchedViews();
+              setSchedSyncBadge('saved', '☁️ Synced');
+            } else {
+              setSchedSyncBadge('saved', '☁️ Ready (New)');
+            }
+          } else {
+            setSchedSyncBadge('offline', '⚠️ Local Mode');
+          }
+        })
+        .catch(function() {
+          setSchedSyncBadge('offline', '⚠️ Offline (Local)');
+        });
+    }
+
+    function getMilestoneStatus(id) {
+      if (schedState.completed[id]) {
+        return schedState.overridden[id] ? "overridden" : "done";
+      }
+      var m = schedMap[id];
+      var allPredsDone = m.preds.every(function(p) { return !!schedState.completed[p]; });
+      return allPredsDone ? "ready" : "locked";
+    }
+
+    function getIncompletePreds(id) {
+      var m = schedMap[id];
+      return m.preds.filter(function(p) { return !schedState.completed[p]; }).map(function(p) { return schedMap[p]; });
+    }
+
+    function openOverrideConfirmModal(id) {
+      var m = schedMap[id];
+      if (!m) return;
+      schedPendingOverrideId = id;
+      var inc = getIncompletePreds(id);
+      document.getElementById('override-modal-target').innerText = '#' + m.id + ' ' + m.name;
+      var shown = inc.slice(0, 2).map(function(x) { return '#' + x.id + ' ' + x.name; }).join(', ');
+      var extra = inc.length > 2 ? (' +' + (inc.length - 2) + ' more') : '';
+      document.getElementById('override-modal-prereqs').innerText = 'Waiting on: ' + shown + extra;
+      document.getElementById('sched-override-modal').style.display = 'flex';
+    }
+
+    function applyMilestoneComplete(id, isOverride) {
+      schedState.completed[id] = true;
+      if (isOverride) {
+        schedState.overridden[id] = true;
+      } else {
+        delete schedState.overridden[id];
+      }
+      refreshAllSchedViews();
+      scheduleAutoSaveToCloud();
+    }
+
+    function cascadeUncheckMilestone(id) {
+      var queue = [id];
+      var visited = {};
+      while (queue.length > 0) {
+        var curr = queue.shift();
+        if (visited[curr]) continue;
+        visited[curr] = true;
+        delete schedState.completed[curr];
+        delete schedState.overridden[curr];
+        (schedSuccMap[curr] || []).forEach(function(succId) {
+          if (schedState.completed[succId]) {
+            queue.push(succId);
+          }
+        });
+      }
+      refreshAllSchedViews();
+      scheduleAutoSaveToCloud();
+    }
+
+    function handleMilestoneToggleRequest(id) {
+      var st = getMilestoneStatus(id);
+      if (st === "done" || st === "overridden") {
+        cascadeUncheckMilestone(id);
+      } else if (st === "ready") {
+        applyMilestoneComplete(id, false);
+      } else {
+        openOverrideConfirmModal(id);
+      }
+    }
+
+    function launchWorkOrderFromMilestone(id) {
+      var m = schedMap[id];
+      if (!m || !activeSchedRecord) return;
+
+      var taskDate = (schedState.dates && schedState.dates[id]) ? schedState.dates[id] : "";
+      var taskNote = (schedState.notes && schedState.notes[id]) ? schedState.notes[id].trim() : "";
+
+      switchPortalTab('tab-work-orders');
+      resetWorkOrderItems();
+
+      var addrSel = document.getElementById('wo-address-select');
+      if (addrSel && activeSchedRecord.address) {
+        addrSel.value = activeSchedRecord.address;
+      }
+
+      var dateInp = document.getElementById('wo-completion-date');
+      if (dateInp) {
+        dateInp.value = taskDate;
+      }
+
+      var item1 = document.getElementById('wo-item-1');
+      if (item1) {
+        item1.value = m.name;
+      }
+
+      var item2 = document.getElementById('wo-item-2');
+      if (item2) {
+        item2.value = taskNote;
+      }
+    }
+
+    function refreshAllSchedViews() {
+      updateSchedProgressSummary();
+      renderSchedChecklist();
+      if (schedActiveView === 'flowchart') {
+        renderSchedFlowchart();
+      }
+    }
+
+    function updateSchedProgressSummary() {
+      var doneCount = 0;
+      var readyCount = 0;
+      SCHED_MILESTONES.forEach(function(m) {
+        var st = getMilestoneStatus(m.id);
+        if (st === 'done' || st === 'overridden') doneCount++;
+        else if (st === 'ready') readyCount++;
+      });
+      var pct = Math.round((doneCount / SCHED_MILESTONES.length) * 100);
+      document.getElementById('sched-progress-label').innerText = doneCount + '/118 (' + pct + '%)';
+      document.getElementById('sched-bar-fill').style.width = pct + '%';
+      document.getElementById('sched-ready-label').innerText = readyCount + ' Ready ▾';
+    }
+
+    function renderSchedChecklist() {
+      var container = document.getElementById('sched-checklist-panel');
+      if (!container) return;
+      container.innerHTML = '';
+
+      SCHED_STAGES.forEach(function(stage) {
+        var stageItems = SCHED_MILESTONES.filter(function(m) { return m.stage === stage.id; });
+        var stageDone = stageItems.filter(function(m) { return !!schedState.completed[m.id]; }).length;
+
+        var visibleItems = stageItems.filter(function(m) {
+          var st = getMilestoneStatus(m.id);
+          if (schedFilterStatus === 'ready' && st !== 'ready') return false;
+          if (schedFilterStatus === 'remaining' && (st === 'done' || st === 'overridden')) return false;
+          if (schedFilterStatus === 'insp' && !m.insp) return false;
+          if (schedFilterStatus === 'overridden' && st !== 'overridden') return false;
+          if (schedFilterQuery && m.name.toLowerCase().indexOf(schedFilterQuery) === -1 && String(m.id) !== schedFilterQuery) return false;
+          return true;
+        });
+
+        if ((schedFilterStatus !== 'all' || schedFilterQuery) && visibleItems.length === 0) {
+          return;
+        }
+
+        var card = document.createElement('div');
+        card.className = 'sched-stage-card';
+
+        var hdr = document.createElement('div');
+        hdr.className = 'sched-stage-hdr';
+        var isOpen = !!schedOpenStages[stage.id] || schedFilterStatus !== 'all' || !!schedFilterQuery;
+        hdr.innerHTML =
+          '<div class="sched-stage-title">' + (isOpen ? '▾ ' : '▸ ') + escapeHtml(stage.name) + '</div>' +
+          '<div class="sched-stage-count">' + stageDone + '/' + stageItems.length + '</div>';
+        hdr.addEventListener('click', function() {
+          schedOpenStages[stage.id] = !isOpen;
+          renderSchedChecklist();
+        });
+        card.appendChild(hdr);
+
+        var body = document.createElement('div');
+        body.className = 'sched-stage-body' + (isOpen ? ' open' : '');
+
+        visibleItems.forEach(function(m) {
+          var st = getMilestoneStatus(m.id);
+          var row = document.createElement('div');
+          row.id = 'ms-row-' + m.id;
+          row.className = 'ms-row' + (st === 'done' ? ' done' : (st === 'overridden' ? ' overridden' : ''));
+
+          var main = document.createElement('div');
+          main.className = 'ms-main';
+
+          var chkBtn = document.createElement('button');
+          chkBtn.type = 'button';
+          chkBtn.className = 'ms-check-btn ' + st;
+          chkBtn.innerText = (st === 'done' || st === 'overridden') ? '✓' : (st === 'ready' ? '○' : '🔒');
+          chkBtn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            handleMilestoneToggleRequest(m.id);
+          });
+          main.appendChild(chkBtn);
+
+          var info = document.createElement('div');
+          info.className = 'ms-info';
+          var pillHtml = '';
+          if (st === 'overridden') pillHtml += '<span class="ms-pill override">OVERRIDE</span>';
+          else if (st === 'done') pillHtml += '<span class="ms-pill done">DONE</span>';
+          else if (st === 'ready') pillHtml += '<span class="ms-pill ready">READY</span>';
+          else pillHtml += '<span class="ms-pill locked">LOCKED</span>';
+
+          if (m.insp) pillHtml += '<span class="ms-pill insp">INSP</span>';
+
+          var dateVal = schedState.dates[m.id] || '';
+          var noteVal = schedState.notes[m.id] || '';
+          var subParts = [];
+          if (dateVal) subParts.push('📅 ' + dateVal);
+          if (noteVal) subParts.push('📝 ' + noteVal);
+          if (subParts.length === 0 && st === 'locked') {
+            var inc = getIncompletePreds(m.id);
+            subParts.push('Waiting on: ' + inc.map(function(x) { return x.name; }).join(', '));
+          }
+
+          info.innerHTML =
+            '<div class="ms-title-line">' +
+              '<span class="ms-num">#' + m.id + '</span>' +
+              '<span class="ms-name">' + escapeHtml(m.name) + '</span>' +
+              pillHtml +
+            '</div>' +
+            (subParts.length ? '<div class="ms-sub">' + escapeHtml(subParts.join(' • ')) + '</div>' : '');
+
+          info.addEventListener('click', function() {
+            schedExpandedMs[m.id] = !schedExpandedMs[m.id];
+            renderSchedChecklist();
+          });
+          main.appendChild(info);
+          row.appendChild(main);
+
+          if (schedExpandedMs[m.id]) {
+            var det = document.createElement('div');
+            det.className = 'ms-details open';
+
+            if (m.preds.length > 0) {
+              var predLbl = document.createElement('div');
+              predLbl.style.fontWeight = '700';
+              predLbl.style.color = 'var(--primary-navy)';
+              predLbl.innerText = 'Prerequisites:';
+              det.appendChild(predLbl);
+
+              var predWrap = document.createElement('div');
+              predWrap.className = 'ms-dep-chips';
+              m.preds.forEach(function(pid) {
+                var pm = schedMap[pid];
+                if (!pm) return;
+                var pDone = !!schedState.completed[pid];
+                var chip = document.createElement('button');
+                chip.type = 'button';
+                chip.className = 'ms-dep-chip' + (pDone ? ' done' : '');
+                chip.innerText = (pDone ? '✓ ' : '🔒 ') + '#' + pm.id + ' ' + pm.name;
+                chip.addEventListener('click', function() {
+                  schedOpenStages[pm.stage] = true;
+                  schedExpandedMs[pm.id] = true;
+                  renderSchedChecklist();
+                  setTimeout(function() {
+                    var el = document.getElementById('ms-row-' + pm.id);
+                    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  }, 40);
+                });
+                predWrap.appendChild(chip);
+              });
+              det.appendChild(predWrap);
+            }
+
+            var metaGrid = document.createElement('div');
+            metaGrid.className = 'ms-meta-grid';
+
+            var dateInput = document.createElement('input');
+            dateInput.type = 'date';
+            dateInput.className = 'form-control';
+            dateInput.style.padding = '7px 8px';
+            dateInput.style.fontSize = '0.82rem';
+            dateInput.value = dateVal;
+            dateInput.addEventListener('change', function() {
+              if (this.value) schedState.dates[m.id] = this.value;
+              else delete schedState.dates[m.id];
+              scheduleAutoSaveToCloud();
+            });
+
+            var noteInput = document.createElement('input');
+            noteInput.type = 'text';
+            noteInput.className = 'form-control';
+            noteInput.style.padding = '7px 9px';
+            noteInput.style.fontSize = '0.82rem';
+            noteInput.placeholder = 'Field note / trade update...';
+            noteInput.value = noteVal;
+            noteInput.addEventListener('input', function() {
+              if (this.value.trim()) schedState.notes[m.id] = this.value;
+              else delete schedState.notes[m.id];
+              scheduleAutoSaveToCloud();
+            });
+
+            metaGrid.appendChild(dateInput);
+            metaGrid.appendChild(noteInput);
+            det.appendChild(metaGrid);
+
+            var actRow = document.createElement('div');
+            actRow.className = 'ms-actions-row';
+
+            var traceBtn = document.createElement('button');
+            traceBtn.type = 'button';
+            traceBtn.className = 'btn-secondary';
+            traceBtn.innerText = '🔀 Trace on Chart';
+            traceBtn.addEventListener('click', function() {
+              schedSelectedNodeId = m.id;
+              setSchedView('flowchart');
+              setTimeout(function() {
+                var vp = document.getElementById('fc-viewport');
+                if (vp) {
+                  vp.scrollTo({
+                    left: Math.max(0, (m.col * 152) * schedZoom - 80),
+                    top: Math.max(0, (m.row * 52 + 36) * schedZoom - 100),
+                    behavior: 'smooth'
+                  });
+                }
+              }, 60);
+            });
+            actRow.appendChild(traceBtn);
+
+            var woBtn = document.createElement('button');
+            woBtn.type = 'button';
+            woBtn.className = 'btn-secondary';
+            woBtn.style.backgroundColor = 'var(--highlight-blue)';
+            woBtn.innerText = '📝 Create Work Order';
+            woBtn.addEventListener('click', function() {
+              launchWorkOrderFromMilestone(m.id);
+            });
+            actRow.appendChild(woBtn);
+
+            det.appendChild(actRow);
+            row.appendChild(det);
+          }
+
+          body.appendChild(row);
+        });
+
+        card.appendChild(body);
+        container.appendChild(card);
+      });
+    }
+
+    function getAncestorSet(id) {
+      var res = {};
+      var stack = (schedMap[id] ? schedMap[id].preds.slice() : []);
+      while (stack.length) {
+        var curr = stack.pop();
+        if (!res[curr]) {
+          res[curr] = true;
+          if (schedMap[curr]) stack = stack.concat(schedMap[curr].preds);
+        }
+      }
+      return res;
+    }
+
+    function getDescendantSet(id) {
+      var res = {};
+      var stack = (schedSuccMap[id] ? schedSuccMap[id].slice() : []);
+      while (stack.length) {
+        var curr = stack.pop();
+        if (!res[curr]) {
+          res[curr] = true;
+          if (schedSuccMap[curr]) stack = stack.concat(schedSuccMap[curr]);
+        }
+      }
+      return res;
+    }
+
+    function wrapSvgText(str, maxChars) {
+      var words = str.split(/\s+/);
+      var lines = [];
+      var cur = "";
+      words.forEach(function(w) {
+        if (!cur) {
+          cur = w;
+        } else if ((cur + " " + w).length <= maxChars) {
+          cur += " " + w;
+        } else {
+          lines.push(cur);
+          cur = w;
+        }
+      });
+      if (cur) lines.push(cur);
+      if (lines.length > 2) {
+        lines = [lines[0], lines.slice(1).join(" ").slice(0, maxChars - 1) + "…"];
+      }
+      return lines;
+    }
+
+    function renderSchedFlowchart() {
+      var svg = document.getElementById('fc-svg');
+      if (!svg) return;
+
+      var BOX_W = 122;
+      var BOX_H = 38;
+      var COL_PITCH = 152;
+      var ROW_PITCH = 52;
+      var TOP_PAD = 36;
+      var LEFT_PAD = 14;
+
+      var maxCol = 0;
+      var maxRow = 0;
+      SCHED_MILESTONES.forEach(function(m) {
+        if (m.col > maxCol) maxCol = m.col;
+        if (m.row > maxRow) maxRow = m.row;
+      });
+
+      var baseW = LEFT_PAD * 2 + (maxCol + 1) * COL_PITCH;
+      var baseH = TOP_PAD + (maxRow + 1) * ROW_PITCH + 64;
+
+      svg.setAttribute('viewBox', '0 0 ' + baseW + ' ' + baseH);
+      svg.setAttribute('width', Math.round(baseW * schedZoom));
+      svg.setAttribute('height', Math.round(baseH * schedZoom));
+
+      var ancestors = schedSelectedNodeId ? getAncestorSet(schedSelectedNodeId) : {};
+      var descendants = schedSelectedNodeId ? getDescendantSet(schedSelectedNodeId) : {};
+
+      var parts = [];
+      parts.push('<defs>' +
+        '<marker id="arr-def" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#94a3b8"/></marker>' +
+        '<marker id="arr-done" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#27ae60"/></marker>' +
+        '<marker id="arr-up" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#d97706"/></marker>' +
+        '<marker id="arr-dn" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#2980b9"/></marker>' +
+      '</defs>');
+
+      parts.push('<rect id="fc-bg-rect" x="0" y="0" width="' + baseW + '" height="' + baseH + '" fill="#ffffff"/>');
+
+      SCHED_STAGES.forEach(function(st) {
+        var stageNodes = SCHED_MILESTONES.filter(function(m) { return m.stage === st.id; });
+        if (!stageNodes.length) return;
+        var minC = Math.min.apply(null, stageNodes.map(function(m) { return m.col; }));
+        var maxC = Math.max.apply(null, stageNodes.map(function(m) { return m.col; }));
+        var x1 = LEFT_PAD + minC * COL_PITCH - 8;
+        var x2 = LEFT_PAD + (maxC + 1) * COL_PITCH - 8;
+        var bandW = x2 - x1;
+
+        if (st.id % 2 === 1) {
+          parts.push('<rect x="' + x1 + '" y="0" width="' + bandW + '" height="' + baseH + '" fill="#f8fafc"/>');
+        }
+        parts.push('<line x1="' + x1 + '" y1="0" x2="' + x1 + '" y2="' + baseH + '" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="4,4"/>');
+        parts.push('<text x="' + (x1 + 6) + '" y="20" font-size="11" font-weight="800" fill="#1a2b4c">' + escapeHtml(st.short.toUpperCase()) + '</text>');
+      });
+
+      SCHED_MILESTONES.forEach(function(target) {
+        var tx = LEFT_PAD + target.col * COL_PITCH;
+        var ty = TOP_PAD + target.row * ROW_PITCH + BOX_H / 2;
+
+        target.preds.forEach(function(pid) {
+          var src = schedMap[pid];
+          if (!src) return;
+          var sx = LEFT_PAD + src.col * COL_PITCH + BOX_W;
+          var sy = TOP_PAD + src.row * ROW_PITCH + BOX_H / 2;
+
+          var isHighlightedUp = schedSelectedNodeId && (target.id === schedSelectedNodeId || ancestors[target.id]) && (src.id === schedSelectedNodeId || ancestors[src.id]);
+          var isHighlightedDn = schedSelectedNodeId && (src.id === schedSelectedNodeId || descendants[src.id]) && (target.id === schedSelectedNodeId || descendants[target.id]);
+          var isDoneEdge = !!schedState.completed[src.id] && !!schedState.completed[target.id];
+
+          var stroke = "#94a3b8";
+          var marker = "url(#arr-def)";
+          var sw = "1.4";
+          var opacity = schedSelectedNodeId ? "0.22" : "0.85";
+
+          if (isHighlightedUp) {
+            stroke = "#d97706";
+            marker = "url(#arr-up)";
+            sw = "2.2";
+            opacity = "1";
+          } else if (isHighlightedDn) {
+            stroke = "#2980b9";
+            marker = "url(#arr-dn)";
+            sw = "2.2";
+            opacity = "1";
+          } else if (isDoneEdge) {
+            stroke = "#27ae60";
+            marker = "url(#arr-done)";
+            sw = "1.7";
+            opacity = schedSelectedNodeId ? "0.35" : "0.95";
+          }
+
+          var d = "";
+          if (src.col === target.col) {
+            var cx = LEFT_PAD + src.col * COL_PITCH + BOX_W / 2;
+            var yStart = TOP_PAD + src.row * ROW_PITCH + (src.row < target.row ? BOX_H : 0);
+            var yEnd = TOP_PAD + target.row * ROW_PITCH + (src.row < target.row ? -2 : BOX_H + 2);
+            d = "M" + cx + "," + yStart + " L" + cx + "," + yEnd;
+          } else if (src.row === target.row && target.col === src.col + 1) {
+            d = "M" + sx + "," + sy + " L" + (tx - 2) + "," + ty;
+          } else if (target.col === src.col + 1) {
+            var midX = sx + 14;
+            d = "M" + sx + "," + sy + " L" + midX + "," + sy + " L" + midX + "," + ty + " L" + (tx - 2) + "," + ty;
+          } else {
+            var exitX = sx + 12;
+            var enterX = tx - 14;
+            var corridorY = (src.row <= target.row)
+              ? (TOP_PAD + src.row * ROW_PITCH + BOX_H + 7)
+              : (TOP_PAD + src.row * ROW_PITCH - 7);
+            d = "M" + sx + "," + sy +
+                " L" + exitX + "," + sy +
+                " L" + exitX + "," + corridorY +
+                " L" + enterX + "," + corridorY +
+                " L" + enterX + "," + ty +
+                " L" + (tx - 2) + "," + ty;
+          }
+
+          parts.push('<path d="' + d + '" fill="none" stroke="' + stroke + '" stroke-width="' + sw + '" stroke-opacity="' + opacity + '" marker-end="' + marker + '"/>');
+        });
+      });
+
+      SCHED_MILESTONES.forEach(function(m) {
+        var x = LEFT_PAD + m.col * COL_PITCH;
+        var y = TOP_PAD + m.row * ROW_PITCH;
+        var st = getMilestoneStatus(m.id);
+
+        var isSelected = (schedSelectedNodeId === m.id);
+        var isRelated = isSelected || ancestors[m.id] || descendants[m.id];
+        var boxOpacity = (schedSelectedNodeId && !isRelated) ? "0.32" : "1";
+
+        var fill = "#ffffff";
+        var stroke = "#94a3b8";
+        var textColor = "#1e293b";
+        var badgeText = "";
+        var badgeColor = "#64748b";
+
+        if (st === "done") {
+          fill = "#dcfce7";
+          stroke = "#27ae60";
+          textColor = "#14532d";
+          badgeText = "✓";
+          badgeColor = "#16a34a";
+        } else if (st === "overridden") {
+          fill = "#fef3c7";
+          stroke = "#d97706";
+          textColor = "#78350f";
+          badgeText = "✓!";
+          badgeColor = "#d97706";
+        } else if (st === "ready") {
+          fill = "#eff6ff";
+          stroke = "#2980b9";
+          textColor = "#1e3a8a";
+          badgeText = "●";
+          badgeColor = "#2980b9";
+        } else {
+          fill = "#f8fafc";
+          stroke = "#cbd5e1";
+          textColor = "#64748b";
+          badgeText = "🔒";
+        }
+
+        if (isSelected) {
+          stroke = "#1a2b4c";
+        } else if (ancestors[m.id]) {
+          stroke = "#d97706";
+        } else if (descendants[m.id]) {
+          stroke = "#2980b9";
+        }
+
+        var lines = wrapSvgText(m.name, 17);
+        var swBox = isSelected ? "2.6" : "1.5";
+
+        parts.push('<g class="fc-node" data-id="' + m.id + '" style="cursor:pointer; opacity:' + boxOpacity + ';">');
+        parts.push('<rect x="' + x + '" y="' + y + '" width="' + BOX_W + '" height="' + BOX_H + '" rx="6" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + swBox + '"/>');
+        parts.push('<text x="' + (x + 6) + '" y="' + (y + 11) + '" font-size="8.5" font-weight="700" fill="#64748b">#' + m.id + (m.insp ? ' • INSP' : '') + '</text>');
+        parts.push('<text x="' + (x + BOX_W - 14) + '" y="' + (y + 11) + '" font-size="9" font-weight="800" fill="' + badgeColor + '">' + badgeText + '</text>');
+
+        if (lines.length === 1) {
+          parts.push('<text x="' + (x + 6) + '" y="' + (y + 26) + '" font-size="10" font-weight="700" fill="' + textColor + '">' + escapeHtml(lines[0]) + '</text>');
+        } else {
+          parts.push('<text x="' + (x + 6) + '" y="' + (y + 22) + '" font-size="9.5" font-weight="700" fill="' + textColor + '">' + escapeHtml(lines[0]) + '</text>');
+          parts.push('<text x="' + (x + 6) + '" y="' + (y + 33) + '" font-size="9.5" font-weight="700" fill="' + textColor + '">' + escapeHtml(lines[1]) + '</text>');
+        }
+        parts.push('</g>');
+      });
+
+      svg.innerHTML = parts.join('');
+
+      var bgRect = document.getElementById('fc-bg-rect');
+      if (bgRect) {
+        bgRect.addEventListener('click', function() {
+          if (schedSelectedNodeId) {
+            schedSelectedNodeId = null;
+            renderSchedFlowchart();
+          }
+        });
+      }
+
+      svg.querySelectorAll('.fc-node').forEach(function(g) {
+        g.addEventListener('click', function(e) {
+          e.stopPropagation();
+          var nid = parseInt(g.getAttribute('data-id'), 10);
+          schedSelectedNodeId = (schedSelectedNodeId === nid) ? null : nid;
+          renderSchedFlowchart();
+        });
+      });
+
+      var bar = document.getElementById('fc-floating-bar');
+      if (schedSelectedNodeId && schedMap[schedSelectedNodeId]) {
+        var selM = schedMap[schedSelectedNodeId];
+        var selSt = getMilestoneStatus(selM.id);
+        document.getElementById('fc-floating-title').innerText = '#' + selM.id + ' ' + selM.name;
+        var toggleBtn = document.getElementById('btn-fc-toggle-done');
+        if (selSt === 'done' || selSt === 'overridden') {
+          toggleBtn.innerText = 'Uncheck';
+          toggleBtn.style.background = '#64748b';
+        } else if (selSt === 'ready') {
+          toggleBtn.innerText = 'Complete';
+          toggleBtn.style.background = '#27ae60';
+        } else {
+          toggleBtn.innerText = 'Override';
+          toggleBtn.style.background = '#d97706';
+        }
+        bar.style.display = 'flex';
+      } else {
+        bar.style.display = 'none';
+      }
+    }
+
+    function exportScheduleCsv() {
+      if (!activeSchedRecord) return;
+      var rows = [["Milestone #", "Stage", "Task", "Status", "Override", "Inspection", "Target Date", "Notes", "Prerequisites"]];
+      SCHED_MILESTONES.forEach(function(m) {
+        var st = getMilestoneStatus(m.id);
+        var stLabel = (st === 'done') ? 'Completed' : ((st === 'overridden') ? 'Completed (Override)' : ((st === 'ready') ? 'Ready' : 'Locked'));
+        var predsText = m.preds.map(function(p) { return '#' + p + ' ' + (schedMap[p] ? schedMap[p].name : ''); }).join('; ');
+        rows.push([
+          m.id,
+          SCHED_STAGES[m.stage].name,
+          m.name,
+          stLabel,
+          schedState.overridden[m.id] ? 'Yes' : 'No',
+          m.insp ? 'Yes' : 'No',
+          schedState.dates[m.id] || '',
+          schedState.notes[m.id] || '',
+          predsText
+        ]);
+      });
+      var csvStr = rows.map(function(r) {
+        return r.map(function(cell) {
+          return '"' + String(cell).replace(/"/g, '""') + '"';
+        }).join(',');
+      }).join('\n');
+
+      var blob = new Blob([csvStr], { type: 'text/csv;charset=utf-8;' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'BIDDISON_Schedule_' + (activeSchedRecord.address || 'Job').replace(/[^a-zA-Z0-9_-]/g, '_') + '.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // ========================================================================
+    // TAB 5: COMPANY REPORTS, MANUALS & EMPLOYEE VACATION TRACKER
+    // ========================================================================
+    function updateRepNavHeader() {
+      var navBar = document.getElementById('rep-nav-bar');
+      var backBtn = document.getElementById('btn-rep-folder-back');
+      var crumbEl = document.getElementById('rep-folder-breadcrumb');
+      if (!navBar || !backBtn || !crumbEl) return;
+
+      if (repFolderStack.length > 0) {
+        navBar.style.display = 'flex';
+        backBtn.style.display = 'inline-block';
+        crumbEl.innerText = repFolderStack.map(function(f) { return f.name; }).join(' › ');
+      } else {
+        navBar.style.display = 'none';
+      }
+    }
+
+    function drillIntoRepFolder(folderId, folderName) {
+      if (!folderId) return;
+      repFolderStack.push({ id: folderId, name: folderName || 'Subfolder' });
+      updateRepNavHeader();
+
+      var listEl = document.getElementById('rep-file-list');
+      listEl.innerHTML = '<div style="font-size:0.88rem; color:var(--text-muted);">Loading folder contents...</div>';
+
+      fetch(withPin("endpoint=get_job_files&folderId=" + encodeURIComponent(folderId)))
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+          if (data && data.error === "Unauthorized") {
+            handleUnauthorized();
+            return;
+          }
+          listEl.innerHTML = '';
+          if (data.status === "success" && data.items && data.items.length > 0) {
+            data.items.forEach(function(item) {
+              listEl.appendChild(createDriveItemCard(item, 'reports'));
+            });
+          } else {
+            listEl.innerHTML = '<div style="font-size:0.88rem; color:var(--text-muted); padding:10px;">No files available in this folder.</div>';
+          }
+        })
+        .catch(function() {
+          listEl.innerHTML = '<div style="font-size:0.88rem; color:var(--danger-red); padding:10px;">Error loading folder contents.</div>';
+        });
+    }
+
+    function navigateBackRepFolder() {
+      if (repFolderStack.length === 0) return;
+      repFolderStack.pop();
+      if (repFolderStack.length === 0) {
+        loadReportsCategory(activeReportSubTab, document.getElementById(activeReportSubTab === 'manuals' ? 'btn-rep-manuals' : 'btn-rep-company'));
+      } else {
+        var prev = repFolderStack.pop();
+        drillIntoRepFolder(prev.id, prev.name);
+      }
+    }
+
+    function loadReportsCategory(category, btnElement) {
+      activeReportSubTab = category;
+      repFolderStack = [];
+      updateRepNavHeader();
+
+      document.querySelectorAll('#tab-reports .btn-toggle-cat').forEach(function(b) { b.classList.remove('active'); });
+      if (btnElement) btnElement.classList.add('active');
+
+      document.getElementById('rep-drive-panel').style.display = 'block';
+      document.getElementById('rep-vacation-panel').style.display = 'none';
+
+      var listEl = document.getElementById('rep-file-list');
+      listEl.innerHTML = '<div style="font-size:0.88rem; color:var(--text-muted);">Loading files from Google Drive...</div>';
+
+      fetch(withPin("endpoint=get_reports&category=" + encodeURIComponent(category)))
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+          if (data && data.error === "Unauthorized") {
+            handleUnauthorized();
+            return;
+          }
+          listEl.innerHTML = '';
+          if (data.status === "success" && data.items && data.items.length > 0) {
+            data.items.forEach(function(item) {
+              listEl.appendChild(createDriveItemCard(item, 'reports'));
+            });
+          } else {
+            listEl.innerHTML = '<div style="font-size:0.88rem; color:var(--text-muted); padding:10px;">No files available in this folder.</div>';
+          }
+        })
+        .catch(function() {
+          listEl.innerHTML = '<div style="font-size:0.88rem; color:var(--danger-red); padding:10px;">Error loading files from Google Drive.</div>';
+        });
+    }
+
+    function showVacationTrackerTab(btnElement) {
+      activeReportSubTab = "vacation";
+      document.querySelectorAll('#tab-reports .btn-toggle-cat').forEach(function(b) { b.classList.remove('active'); });
+      if (btnElement) btnElement.classList.add('active');
+
+      document.getElementById('rep-drive-panel').style.display = 'none';
+      document.getElementById('rep-vacation-panel').style.display = 'block';
+      loadVacationTrackerData();
+    }
+
+    async function loadVacationTrackerData() {
+      const yearSelect = document.getElementById("vacay-year-select");
+      const year = yearSelect ? yearSelect.value : new Date().getFullYear();
+      const holidaysBox = document.getElementById("company-holidays-container");
+      const summaryGrid = document.getElementById("vacay-summary-grid");
+      const tableBody = document.getElementById("vacay-table-body");
+
+      if (summaryGrid) {
+        summaryGrid.style.display = "block";
+        summaryGrid.innerHTML = '<div style="padding:12px; color:#64748b; font-size:14px;">Loading ' + escapeHtml(year) + ' vacation summary...</div>';
+      }
+      if (tableBody) {
+        tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:16px; color:#64748b;">Loading calendar entries...</td></tr>';
+      }
+
+      try {
+        const res = await fetch(withPin("endpoint=get_vacation_tracker&year=" + encodeURIComponent(year)));
+        const data = await res.json();
+
+        if (data && data.error === "Unauthorized") {
+          handleUnauthorized();
+          return;
+        }
+
+        if (data.status !== "success" || !Array.isArray(data.employees)) {
+          throw new Error(data.message || "Could not load vacation tracker data.");
+        }
+
+        if (holidaysBox && Array.isArray(data.companyHolidays)) {
+          const pillsHtml = data.companyHolidays.map(function(h) {
+            return `
+              <div class="holiday-pill">
+                <span class="holiday-pill-name">${escapeHtml(h.name)}</span>
+                <span class="holiday-pill-date">${escapeHtml(h.displayDate)}</span>
+              </div>
+            `;
+          }).join("");
+
+          holidaysBox.innerHTML = `
+            <div class="company-holidays-box">
+              <div class="company-holidays-title">📅 ${escapeHtml(year)} Official Company Days Off (Excluded from Vacation Counts)</div>
+              <div class="company-holidays-note">Weekends (Sat/Sun) and the observed company holidays below are automatically excluded when counting PTO days:</div>
+              <div class="holiday-pill-grid">${pillsHtml}</div>
+            </div>
+          `;
+        }
+
+        let grandUsed = 0;
+        let grandScheduled = 0;
+        let grandTotal = 0;
+        let allEntries = [];
+
+        const summaryRows = data.employees.map(function(emp) {
+          const used = Number(emp.usedDays || 0);
+          const sched = Number(emp.scheduledDays || 0);
+          const tot = Number(emp.totalDays || 0);
+
+          grandUsed += used;
+          grandScheduled += sched;
+          grandTotal += tot;
+
+          (emp.entries || []).forEach(function(entry) {
+            allEntries.push({
+              employee: emp.name,
+              dateRange: entry.dateRange,
+              sortTime: entry.sortTime || 0,
+              title: entry.title,
+              status: entry.status || (entry.scheduledDays > 0 ? "Scheduled" : "Used"),
+              usedDays: Number(entry.usedDays || 0),
+              scheduledDays: Number(entry.scheduledDays || 0),
+              days: Number(entry.days || 0),
+              excludedHolidays: entry.excludedHolidays || []
+            });
+          });
+
+          return `
+            <tr>
+              <td style="padding:10px 12px; border-bottom:1px solid #e2e8f0;">
+                <div style="font-weight:700; color:#1a2b4c;">${escapeHtml(emp.name)}</div>
+                <div style="font-size:12px; color:#64748b;">${escapeHtml(emp.role || "")}</div>
+              </td>
+              <td style="padding:10px 12px; border-bottom:1px solid #e2e8f0; text-align:center; font-weight:700; color:#15803d;">${used}</td>
+              <td style="padding:10px 12px; border-bottom:1px solid #e2e8f0; text-align:center; font-weight:700; color:#b45309;">${sched}</td>
+              <td style="padding:10px 12px; border-bottom:1px solid #e2e8f0; text-align:center; font-weight:800; color:#1a2b4c; background:#f8fafc;">${tot}</td>
+            </tr>
+          `;
+        }).join("");
+
+        if (summaryGrid) {
+          summaryGrid.style.display = "block";
+          summaryGrid.innerHTML = `
+            <div class="vac-table-wrap" style="margin-bottom:18px;">
+              <table class="vac-table">
+                <thead>
+                  <tr>
+                    <th>Employee (${escapeHtml(year)})</th>
+                    <th style="text-align:center;">Used</th>
+                    <th style="text-align:center;">Scheduled</th>
+                    <th style="text-align:center;">Grand Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${summaryRows || '<tr><td colspan="4" style="padding:12px; text-align:center; color:#64748b;">No active employees found in Master Registry.</td></tr>'}
+                </tbody>
+                <tfoot>
+                  <tr style="background:#f1f5f9; font-weight:800; color:#1a2b4c; border-top:2px solid #cbd5e1;">
+                    <td style="padding:10px 12px;">${escapeHtml(year)} Team Grand Total</td>
+                    <td style="padding:10px 12px; text-align:center; color:#15803d;">${grandUsed}</td>
+                    <td style="padding:10px 12px; text-align:center; color:#b45309;">${grandScheduled}</td>
+                    <td style="padding:10px 12px; text-align:center;">${grandTotal}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          `;
+        }
+
+        allEntries.sort(function(a, b) { return a.sortTime - b.sortTime; });
+
+        if (tableBody) {
+          if (allEntries.length === 0) {
+            tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:16px; color:#64748b;">No vacation or time-off entries found on the calendar for ' + escapeHtml(year) + '.</td></tr>';
+          } else {
+            tableBody.innerHTML = allEntries.map(function(item) {
+              const badgeStyle = item.status === "Scheduled"
+                ? "background:#fef3c7; color:#92400e; border:1px solid #fcd34d;"
+                : (item.status === "In Progress"
+                    ? "background:#e0f2fe; color:#075985; border:1px solid #7dd3fc;"
+                    : "background:#dcfce7; color:#166534; border:1px solid #86efac;");
+
+              const holidayNote = (item.excludedHolidays && item.excludedHolidays.length > 0)
+                ? `<div style="font-size:11px; color:#64748b; margin-top:2px;">Excludes: ${escapeHtml(item.excludedHolidays.join(", "))}</div>`
+                : "";
+
+              return `
+                <tr>
+                  <td style="white-space:nowrap;">${escapeHtml(item.dateRange)}</td>
+                  <td style="font-weight:600;">${escapeHtml(item.employee)}</td>
+                  <td>
+                    <div>${escapeHtml(item.title)}</div>
+                    ${holidayNote}
+                  </td>
+                  <td style="text-align:center;"><span style="display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:700; ${badgeStyle}">${escapeHtml(item.status)}</span></td>
+                  <td style="text-align:center; font-weight:600; color:#15803d;">${item.usedDays || "-"}</td>
+                  <td style="text-align:center; font-weight:600; color:#b45309;">${item.scheduledDays || "-"}</td>
+                </tr>
+              `;
+            }).join("");
+          }
+        }
+      } catch (err) {
+        if (summaryGrid) {
+          summaryGrid.innerHTML = '<div style="padding:12px; color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px;">Error loading vacation tracker: ' + escapeHtml(err.message) + '</div>';
+        }
+        if (tableBody) {
+          tableBody.innerHTML = '';
+        }
+      }
+    }
+
+    function refreshWorkOrderHeader() {
+      var today = new Date();
+      var yyyy = today.getFullYear();
+      var mm = String(today.getMonth() + 1).padStart(2, '0');
+      var dd = String(today.getDate()).padStart(2, '0');
+      var dateKey = yyyy + mm + dd;
+
+      var lastSeqDate = localStorage.getItem('wo_last_seq_date');
+      var seq = parseInt(localStorage.getItem('wo_daily_seq') || '0', 10);
+
+      currentDailySeq = (lastSeqDate !== dateKey) ? 1 : seq + 1;
+      currentWoNumber = 'WO-' + dateKey + '-' + String(currentDailySeq).padStart(3, '0');
+
+      var headerBadge = document.getElementById('wo-live-header');
+      if (headerBadge) headerBadge.innerText = currentWoNumber + ' | Daily Seq: #' + currentDailySeq;
+    }
+
+    function toggleGroup(id) {
+      var group = document.getElementById(id);
+      group.style.display = (group.style.display === 'none') ? 'block' : 'none';
+    }
+
+    function saveNewItem(inputId, actionName, groupId) {
+      var input = document.getElementById(inputId);
+      var val = input.value.trim();
+      if (!val) return;
+
+      fetch(withPin(""), {
+        method: "POST",
+        mode: "cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: actionName, value: val })
+      })
+      .then(function(res) { return res.json(); })
+      .then(function(data) {
+        if (data && data.error === "Unauthorized") {
+          handleUnauthorized();
+          return;
+        }
+        if (data.status === "success") {
+          input.value = '';
+          document.getElementById(groupId).style.display = 'none';
+          fetchAllLists();
+        }
+      });
+    }
+
+    function updateSpecialInstructions() {
+      var supervisor = document.getElementById('wo-supervisor').value || 'James Johnson';
+      var contactName = supervisor.trim().split(/\s+/)[0] || 'James';
+      document.getElementById('wo-special').value =
+        'Please verify all work items above have been completed and job site has been cleaned and contact ' + contactName + ' with any questions.';
+    }
+
+    function handlePhotoSelect(input, mode) {
+      if (!input.files || input.files.length === 0) return;
+
+      var filesArray = Array.from(input.files);
+      var containerId = (mode === 'wo') ? 'wo-photo-list' : 'sp-photo-list';
+      var container = document.getElementById(containerId);
+
+      var tempNote = document.createElement('div');
+      tempNote.style.fontSize = '0.82rem';
+      tempNote.style.color = '#075985';
+      tempNote.style.fontWeight = '600';
+      tempNote.innerText = '⏳ Optimizing & backing up ' + filesArray.length + ' photo(s)...';
+      container.appendChild(tempNote);
+
+      Promise.all(filesArray.map(compressImageFile))
+        .then(function(compressedList) {
+          var targetArr = (mode === 'wo') ? attachedPhotoFiles : spAttachedPhotoFiles;
+          compressedList.forEach(function(item) {
+            targetArr.push({
+              id: Date.now() + Math.random(),
+              name: item.name,
+              mimeType: item.mimeType,
+              base64: item.base64,
+              description: '',
+              previewSrc: item.previewSrc,
+              sizeKB: item.sizeKB
+            });
+          });
+          saveDraftPhotos(mode, targetArr);
+          renderPhotoList(containerId, targetArr, mode);
+          input.value = '';
+        })
+        .catch(function(err) {
+          if (tempNote.parentNode) tempNote.parentNode.removeChild(tempNote);
+          alert('Error processing photo: ' + err.message);
+        });
+    }
+
+    function renderPhotoList(containerId, listArr, mode) {
+      var container = document.getElementById(containerId);
+      if (!container) return;
+      container.innerHTML = '';
+
+      listArr.forEach(function(photoObj, index) {
+        var photoItem = document.createElement('div');
+        photoItem.className = 'photo-item';
+
+        var thumbWrap = document.createElement('div');
+        thumbWrap.className = 'photo-thumb-wrap';
+
+        var img = document.createElement('img');
+        img.src = photoObj.previewSrc;
+        img.className = 'photo-thumb';
+        thumbWrap.appendChild(img);
+
+        if (photoObj.sizeKB) {
+          var sizeTag = document.createElement('span');
+          sizeTag.className = 'photo-size-tag';
+          sizeTag.innerText = photoObj.sizeKB + ' KB';
+          thumbWrap.appendChild(sizeTag);
+        }
+
+        var input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'form-control';
+        input.placeholder = 'Description...';
+        input.value = photoObj.description || '';
+        input.addEventListener('input', function() {
+          listArr[index].description = this.value;
+          saveDraftPhotos(mode, listArr);
+        });
+
+        var removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'btn-remove-photo';
+        removeBtn.innerText = '✖';
+        removeBtn.addEventListener('click', function() {
+          listArr.splice(index, 1);
+          saveDraftPhotos(mode, listArr);
+          renderPhotoList(containerId, listArr, mode);
+        });
+
+        photoItem.appendChild(thumbWrap);
+        photoItem.appendChild(input);
+        photoItem.appendChild(removeBtn);
+        container.appendChild(photoItem);
+      });
+    }
+
+    function handleWorkOrderSubmit(e) {
+      e.preventDefault();
+
+      var btn = document.getElementById('wo-btn');
+      var statusBox = document.getElementById('wo-status');
+      var smsActionBox = document.getElementById('wo-sms-action-box');
+      var smsLaunchBtn = document.getElementById('btn-wo-launch-sms');
+      var summaryBox = document.getElementById('wo-summary-box');
+      var summaryText = document.getElementById('wo-summary-text');
+
+      var selectedAddress = document.getElementById('wo-address-select').value;
+      var selectedTrade = document.getElementById('wo-trade-select').value;
+      var supervisorVal = document.getElementById('wo-supervisor').value;
+      var rawCompletionDate = document.getElementById('wo-completion-date').value;
+      var specialVal = document.getElementById('wo-special').value;
+      var deliveryMethod = document.getElementById('wo-delivery-method').value || 'email';
+
+      var workItemsList = [];
+      var itemInputs = document.querySelectorAll('#wo-items-container .wo-item-input');
+      itemInputs.forEach(function(inp) {
+        var val = inp.value.trim();
+        if (val) {
+          workItemsList.push((workItemsList.length + 1) + ". " + val);
+        }
+      });
+      var combinedWorkItems = workItemsList.join("\n");
+
+      var today = new Date();
+      var yyyy = today.getFullYear();
+      var mm = String(today.getMonth() + 1).padStart(2, '0');
+      var dd = String(today.getDate()).padStart(2, '0');
+      var dateStr = mm + '/' + dd + '/' + yyyy;
+      var dateKey = yyyy + mm + dd;
+
+      var formattedTargetDate = "";
+      if (rawCompletionDate) {
+        var cParts = rawCompletionDate.split("-");
+        if (cParts.length === 3) formattedTargetDate = cParts[1] + '/' + cParts[2] + '/' + cParts[0];
+      }
+
+      var payload = {
+        woNumber: currentWoNumber,
+        dailySeq: currentDailySeq.toString(),
+        creationDate: dateStr,
+        completionDate: rawCompletionDate,
+        address: selectedAddress,
+        tradePartner: selectedTrade,
+        supervisor: supervisorVal,
+        workItems: combinedWorkItems,
+        specialInstructions: specialVal,
+        deliveryMethod: deliveryMethod,
+        photos: attachedPhotoFiles
+      };
+
+      btn.disabled = true;
+      btn.innerText = "Processing & Sending Work Order...";
+      statusBox.className = "status-box status-loading";
+      statusBox.style.display = "block";
+      statusBox.innerText = "Saving work order to Google Drive & logging event...";
+      smsActionBox.style.display = "none";
+      summaryBox.style.display = "none";
+
+      fetch(withPin(""), {
+        method: "POST",
+        mode: "cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      })
+      .then(function(res) { return res.json(); })
+      .then(function(data) {
+        btn.disabled = false;
+        btn.innerText = "Generate & Send Work Order";
+
+        if (data && data.error === "Unauthorized") {
+          handleUnauthorized();
+          return;
+        }
+
+        if (data.status === "success" || data.result === "success") {
+          localStorage.setItem('wo_last_seq_date', dateKey);
+          localStorage.setItem('wo_daily_seq', currentDailySeq.toString());
+
+          var noticeLine = data.tradeNotice
+            ? "<br><small>" + escapeHtml(data.tradeNotice) + "</small>"
+            : "<br><small>Saved to Google Drive, Logged to Calendar &amp; Emailed.</small>";
+
+          statusBox.className = "status-box status-success";
+          statusBox.innerHTML = "Work Order Created Successfully!" + noticeLine;
+
+          var photoLinksText = "";
+          if (data.photoUrls && data.photoUrls.length > 0) {
+            photoLinksText = "\n\nPhoto Attachments:\n" + data.photoUrls.map(function(url, i) {
+              var desc = attachedPhotoFiles[i] && attachedPhotoFiles[i].description ? ' (' + attachedPhotoFiles[i].description + ')' : '';
+              return '- Photo ' + (i + 1) + desc + ': ' + url;
+            }).join("\n");
+          }
+
+          var calLinkText = data.calendarUrl ? ('\n\nAdd to Calendar: ' + data.calendarUrl) : '';
+          var completionText = formattedTargetDate ? 'TARGET COMPLETION DATE: ' + formattedTargetDate + '\n' : '';
+          var formattedSummary =
+            'BIDDISON HOMES | ' + currentWoNumber + ' (Seq #' + currentDailySeq + ')\n' +
+            '----------------------------------------\n' +
+            'Date Created: ' + dateStr + '\n' +
+            completionText +
+            'Address: ' + selectedAddress + '\n' +
+            'Trade Partner: ' + selectedTrade + '\n' +
+            'Supervisor: ' + supervisorVal + '\n\n' +
+            'Work Items:\n' + combinedWorkItems + '\n\n' +
+            'Special Instructions:\n' + specialVal + photoLinksText + calLinkText;
+
+          summaryText.value = formattedSummary;
+          summaryBox.style.display = "block";
+
+          if (deliveryMethod === 'sms') {
+            var smsPayloadText = data.smsBody || formattedSummary;
+            var smsUri = buildUniversalSmsUri(data.tradePhone || '', smsPayloadText);
+            smsLaunchBtn.href = smsUri;
+            smsLaunchBtn.innerText = data.tradePhone
+              ? ('📲 Tap to Open & Send Text to ' + selectedTrade)
+              : '📲 Tap to Open Messages (Enter Number)';
+            smsActionBox.style.display = 'block';
+            window.location.href = smsUri;
+          }
+
+          resetWorkOrderItems();
+          document.getElementById('wo-completion-date').value = "";
+          document.getElementById('wo-photo-list').innerHTML = "";
+          attachedPhotoFiles = [];
+          saveDraftPhotos('wo', []);
+
+          refreshWorkOrderHeader();
+        } else {
+          statusBox.className = "status-box status-error";
+          statusBox.innerText = "Error: " + (data.message || "Could not process request.");
+        }
+      })
+      .catch(function() {
+        btn.disabled = false;
+        btn.innerText = "Generate & Send Work Order";
+
+        enqueueOfflineSubmission('wo', currentWoNumber + ' — ' + selectedAddress, payload)
+          .then(function() {
+            localStorage.setItem('wo_last_seq_date', dateKey);
+            localStorage.setItem('wo_daily_seq', currentDailySeq.toString());
+
+            statusBox.className = "status-box status-warning";
+            statusBox.innerHTML = "⚠️ Weak / No Cell Signal — Saved to Offline Queue!<br><small>Your Work Order and photos are safely stored on this device. Tap <strong>Sync Pending Uploads Now</strong> at the top when back in service.</small>";
+
+            resetWorkOrderItems();
+            document.getElementById('wo-completion-date').value = "";
+            document.getElementById('wo-photo-list').innerHTML = "";
+            attachedPhotoFiles = [];
+            saveDraftPhotos('wo', []);
+            refreshWorkOrderHeader();
+          })
+          .catch(function() {
+            statusBox.className = "status-box status-error";
+            statusBox.innerText = "Submission Error: Check network connection or backend script permissions.";
+          });
+      });
+    }
+
+    function spOnAddressChange() {
+      var selectedAddr = document.getElementById('sp-address-select').value;
+      var modeContainer = document.getElementById('sp-action-mode-container');
+      var uploadSec = document.getElementById('sp-upload-section');
+
+      if (selectedAddr) {
+        modeContainer.style.display = 'block';
+        uploadSec.style.display = 'none';
+        var viewDirectBtn = document.getElementById('btn-mode-view-direct');
+        var cachedUrl = localStorage.getItem('sp_folder_url_' + selectedAddr);
+        viewDirectBtn.href = cachedUrl || MASTER_SITE_PHOTOS_DRIVE_URL;
+        viewDirectBtn.innerText = "📁 Checking Drive...";
+
+        fetch(withPin("address=" + encodeURIComponent(selectedAddr)))
+          .then(function(res) { return res.json(); })
+          .then(function(data) {
+            if (data && data.error === "Unauthorized") {
+              handleUnauthorized();
+              return;
+            }
+            viewDirectBtn.href = (data.status === "success" && data.folderUrl) ? data.folderUrl : (cachedUrl || MASTER_SITE_PHOTOS_DRIVE_URL);
+            viewDirectBtn.innerText = "📁 View This Address Photos";
+          })
+          .catch(function() {
+            viewDirectBtn.href = cachedUrl || MASTER_SITE_PHOTOS_DRIVE_URL;
+            viewDirectBtn.innerText = "📁 View This Address Photos";
+          });
+      } else {
+        modeContainer.style.display = 'none';
+        uploadSec.style.display = 'none';
+      }
+    }
+
+    function handleSitePhotoSubmit(e) {
+      e.preventDefault();
+
+      var btn = document.getElementById('sp-btn');
+      var statusBox = document.getElementById('sp-status');
+      var summaryBox = document.getElementById('sp-summary-box');
+      var summaryText = document.getElementById('sp-summary-text');
+
+      var selectedAddress = document.getElementById('sp-address-select').value;
+      if (spAttachedPhotoFiles.length === 0) {
+        alert("Please attach at least one photo to upload.");
+        return;
+      }
+
+      var today = new Date();
+      var yyyy = today.getFullYear();
+      var mm = String(today.getMonth() + 1).padStart(2, '0');
+      var dd = String(today.getDate()).padStart(2, '0');
+      var dateStr = mm + '/' + dd + '/' + yyyy;
+
+      var payload = {
+        type: "site_photo_catalog",
+        creationDate: dateStr,
+        address: selectedAddress,
+        photos: spAttachedPhotoFiles
+      };
+
+      btn.disabled = true;
+      btn.innerText = "Uploading Photos to Drive...";
+      statusBox.className = "status-box status-loading";
+      statusBox.style.display = "block";
+      statusBox.innerText = "Saving photos to Google Drive Site Photo Catalog...";
+      summaryBox.style.display = "none";
+
+      fetch(withPin(""), {
+        method: "POST",
+        mode: "cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      })
+      .then(function(res) { return res.json(); })
+      .then(function(data) {
+        btn.disabled = false;
+        btn.innerText = "Upload Photos to Job Catalog";
+
+        if (data && data.error === "Unauthorized") {
+          handleUnauthorized();
+          return;
+        }
+
+        if (data.status === "success" || data.result === "success") {
+          statusBox.className = "status-box status-success";
+          statusBox.innerHTML = "Site Photos Uploaded Successfully!<br><small>Cataloged in Google Drive Site Photos folder.</small>";
+
+          if (data.folderUrl) {
+            localStorage.setItem('sp_folder_url_' + selectedAddress, data.folderUrl);
+            document.getElementById('btn-mode-view-direct').href = data.folderUrl;
+          }
+
+          var photoLinksText = "";
+          if (data.photoUrls && data.photoUrls.length > 0) {
+            photoLinksText = "\n\nCataloged Photo Links & Captions:\n" + data.photoUrls.map(function(url, i) {
+              var desc = spAttachedPhotoFiles[i] && spAttachedPhotoFiles[i].description ? ' - Description: "' + spAttachedPhotoFiles[i].description + '"' : ' - (No description)';
+              return '- Photo ' + (i + 1) + desc + '\n  Link: ' + url;
+            }).join("\n");
+          }
+
+          var formattedSummary =
+            'BIDDISON HOMES - SITE PHOTO UPLOAD SUMMARY\n' +
+            'Date Uploaded: ' + dateStr + '\n' +
+            'Address: ' + selectedAddress + '\n' +
+            'Total Photos: ' + spAttachedPhotoFiles.length + photoLinksText;
+
+          summaryText.value = formattedSummary;
+          summaryBox.style.display = "block";
+
+          document.getElementById('sp-photo-list').innerHTML = "";
+          spAttachedPhotoFiles = [];
+          saveDraftPhotos('sp', []);
+        } else {
+          statusBox.className = "status-box status-error";
+          statusBox.innerText = "Error: " + (data.message || "Could not upload photos.");
+        }
+      })
+      .catch(function() {
+        btn.disabled = false;
+        btn.innerText = "Upload Photos to Job Catalog";
+
+        var savedCount = spAttachedPhotoFiles.length;
+        enqueueOfflineSubmission('sp', 'Site Photos — ' + selectedAddress, payload)
+          .then(function() {
+            statusBox.className = "status-box status-warning";
+            statusBox.innerHTML = "⚠️ Weak / No Cell Signal — Photos Saved to Offline Queue!<br><small>All " + savedCount + " photo(s) are safely stored on this device. Tap <strong>Sync Pending Uploads Now</strong> at the top when back in service.</small>";
+
+            document.getElementById('sp-photo-list').innerHTML = "";
+            spAttachedPhotoFiles = [];
+            saveDraftPhotos('sp', []);
+          })
+          .catch(function() {
+            statusBox.className = "status-box status-error";
+            statusBox.innerText = "Submission Error: Check network connection or backend script permissions.";
+          });
+      });
+    }
+
+    function copyToClipboard(id, alertMsg) {
+      var textarea = document.getElementById(id);
+      textarea.select();
+      textarea.setSelectionRange(0, 99999);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(textarea.value)
+          .then(function() { alert(alertMsg); })
+          .catch(function() {
+            document.execCommand('copy');
+            alert(alertMsg);
+          });
+      } else {
+        document.execCommand('copy');
+        alert(alertMsg);
+      }
+    }
+  </script>
+</body>
+</html>

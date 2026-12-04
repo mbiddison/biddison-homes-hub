@@ -78,7 +78,7 @@
       display: none;
     }
 
-    /* MODAL OVERLAY FOR FILE EMAIL / TEXT / PREVIEW / OVERRIDE CONFIRM */
+    /* MODAL OVERLAY FOR FILE EMAIL / TEXT / PREVIEW / OVERRIDE / VIDEO RECORDER */
     .modal-overlay {
       position: fixed;
       inset: 0;
@@ -141,6 +141,59 @@
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
+    }
+
+    /* LIVE VIDEO RECORDER VIEWFINDER */
+    .video-rec-viewport {
+      position: relative;
+      width: 100%;
+      background: #0f172a;
+      border-radius: 8px;
+      overflow: hidden;
+      aspect-ratio: 4 / 3;
+      max-height: 340px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .video-rec-viewport video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .rec-timer-pill {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: rgba(15, 23, 42, 0.82);
+      color: #ffffff;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      font-family: monospace;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .rec-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background-color: #94a3b8;
+    }
+
+    .rec-dot.recording {
+      background-color: #ef4444;
+      animation: pulseRec 1s infinite;
+    }
+
+    @keyframes pulseRec {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.25; }
     }
 
     header {
@@ -522,14 +575,33 @@
       cursor: pointer;
     }
 
+    .media-btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
     .btn-photo {
-      flex: 1;
+      flex: 1 1 130px;
       background-color: #475569;
       color: #ffffff;
       border: none;
-      padding: 10px;
-      font-size: 0.85rem;
+      padding: 10px 8px;
+      font-size: 0.82rem;
       font-weight: 600;
+      border-radius: 6px;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .btn-video-rec {
+      flex: 1 1 130px;
+      background-color: var(--highlight-blue);
+      color: #ffffff;
+      border: none;
+      padding: 10px 8px;
+      font-size: 0.82rem;
+      font-weight: 700;
       border-radius: 6px;
       cursor: pointer;
       text-align: center;
@@ -640,6 +712,7 @@
       object-fit: cover;
       border-radius: 4px;
       border: 1px solid var(--border-color);
+      background-color: #0f172a;
     }
 
     .photo-size-tag {
@@ -649,6 +722,11 @@
       background-color: #d1fae5;
       padding: 1px 5px;
       border-radius: 3px;
+    }
+
+    .photo-size-tag.video-tag {
+      color: #1e40af;
+      background-color: #dbeafe;
     }
 
     .btn-remove-photo {
@@ -1307,6 +1385,30 @@
     </div>
   </div>
 
+  <!-- MODAL: IN-APP 15-SECOND COMPRESSED VIDEO RECORDER -->
+  <div id="video-recorder-modal" class="modal-overlay">
+    <div class="modal-card" style="max-width: 480px;">
+      <div class="modal-header">
+        <div class="modal-title">🎥 Record Short Video (15s Max)</div>
+        <button type="button" id="btn-close-video-rec" class="btn-modal-close" aria-label="Close">✖</button>
+      </div>
+      <div class="video-rec-viewport">
+        <video id="video-rec-preview" autoplay muted playsinline></video>
+        <div class="rec-timer-pill">
+          <span id="video-rec-dot" class="rec-dot"></span>
+          <span id="video-rec-timer">00:15</span>
+        </div>
+      </div>
+      <div id="video-rec-hint" style="font-size:0.78rem; color:var(--text-muted); margin-top:8px; text-align:center;">
+        Compressed 480p web video (~1.5 MB per 15s) for fast job-site upload &amp; trade viewing.
+      </div>
+      <div style="display:flex; gap:10px; margin-top:12px;">
+        <button type="button" id="btn-start-video-rec" class="btn-submit" style="margin-top:0; background-color:var(--danger-red);">● Start Recording (15s)</button>
+        <button type="button" id="btn-stop-video-rec" class="btn-submit" style="margin-top:0; background-color:var(--primary-navy); display:none;">■ Stop &amp; Attach Video</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: OVERRIDE LOCKED MILESTONE CONFIRMATION -->
   <div id="sched-override-modal" class="modal-overlay">
     <div class="modal-card" style="max-width: 360px;">
@@ -1419,7 +1521,7 @@
       <div class="offline-queue-header">
         <div>
           <div class="offline-queue-title" id="offline-queue-title">⏳ Pending Offline Uploads Saved on Device</div>
-          <div class="offline-queue-sub" id="offline-queue-sub">Your photos are safely stored locally and will not be lost if you refresh or lose signal.</div>
+          <div class="offline-queue-sub" id="offline-queue-sub">Your photos and videos are safely stored locally and will not be lost if you refresh or lose signal.</div>
         </div>
         <button type="button" id="btn-sync-queue" class="btn-sync-now">🔄 Sync Pending Uploads Now</button>
       </div>
@@ -1499,15 +1601,16 @@
           </div>
 
           <div class="form-group">
-            <label>Attach Work Order Photos (Optional)</label>
-            <div style="display:flex; gap:10px;">
-              <button type="button" id="btn-wo-cam" class="btn-photo">📷 Take Photo (Camera)</button>
-              <button type="button" id="btn-wo-file" class="btn-photo">📁 Choose File / Gallery</button>
+            <label>Attach Work Order Photos or Short Video (Optional)</label>
+            <div class="media-btn-row">
+              <button type="button" id="btn-wo-cam" class="btn-photo">📷 Take Photo</button>
+              <button type="button" id="btn-wo-vid-rec" class="btn-video-rec">🎥 Record Video (15s)</button>
+              <button type="button" id="btn-wo-file" class="btn-photo">📁 Gallery / Files</button>
             </div>
-            <div class="photo-vault-note">Auto-compressed to fast web JPEG &amp; backed up on this device until uploaded.</div>
+            <div class="photo-vault-note">Photos auto-compress to JPEG; videos record at 480p (15s max) or upload from gallery (20 MB max) &amp; share as Drive links.</div>
 
             <input type="file" id="wo-cam-input" accept="image/*" capture="environment" style="display:none;">
-            <input type="file" id="wo-file-input" multiple style="display:none;">
+            <input type="file" id="wo-file-input" accept="image/*,video/*" multiple style="display:none;">
 
             <div id="wo-photo-list" class="photo-list"></div>
           </div>
@@ -1585,7 +1688,7 @@
     <section id="tab-site-photos" class="tab-panel">
       <div class="card">
         <div class="card-header-flex">
-          <h2 class="card-title">Job Site Photo Catalog</h2>
+          <h2 class="card-title">Job Site Photo &amp; Video Catalog</h2>
           <a id="btn-sp-master-drive" href="https://drive.google.com/drive/folders/1fqLRh4pUmQDPeLBZXl9k93rqLywYMz8a?usp=sharing" target="_blank" class="btn-action-mode active" style="flex:0 0 auto; padding:8px 14px; font-size:0.82rem;">📁 View All Job Photos</a>
         </div>
 
@@ -1614,34 +1717,35 @@
         <div id="sp-action-mode-container" style="display:none;" class="form-group">
           <label>Select Action for Address</label>
           <div class="action-mode-group">
-            <a id="btn-mode-view-direct" href="#" target="_blank" class="btn-action-mode active">📁 View This Address Photos</a>
-            <button type="button" id="btn-mode-upload" class="btn-action-mode">📷 Add New Photos</button>
+            <a id="btn-mode-view-direct" href="#" target="_blank" class="btn-action-mode active">📁 View This Address Media</a>
+            <button type="button" id="btn-mode-upload" class="btn-action-mode">📷 Add Photos / Video</button>
           </div>
         </div>
 
         <div id="sp-upload-section" style="display:none; margin-top: 16px;">
           <form id="sp-form">
             <div class="form-group">
-              <label>Upload Site Photos</label>
-              <div style="display:flex; gap:10px;">
-                <button type="button" id="btn-sp-cam" class="btn-photo">📷 Take Photo (Camera)</button>
-                <button type="button" id="btn-sp-file" class="btn-photo">📁 Choose File / Gallery</button>
+              <label>Upload Site Photos or Short Video</label>
+              <div class="media-btn-row">
+                <button type="button" id="btn-sp-cam" class="btn-photo">📷 Take Photo</button>
+                <button type="button" id="btn-sp-vid-rec" class="btn-video-rec">🎥 Record Video (15s)</button>
+                <button type="button" id="btn-sp-file" class="btn-photo">📁 Gallery / Files</button>
               </div>
-              <div class="photo-vault-note">Auto-compressed to fast web JPEG &amp; backed up on this device until uploaded.</div>
+              <div class="photo-vault-note">Photos auto-compress to JPEG; videos record at 480p (15s max) or upload from gallery (20 MB max).</div>
 
               <input type="file" id="sp-cam-input" accept="image/*" capture="environment" style="display:none;">
-              <input type="file" id="sp-file-input" multiple style="display:none;">
+              <input type="file" id="sp-file-input" accept="image/*,video/*" multiple style="display:none;">
 
               <div id="sp-photo-list" class="photo-list"></div>
             </div>
 
-            <button type="submit" id="sp-btn" class="btn-submit">Upload Photos to Job Catalog</button>
+            <button type="submit" id="sp-btn" class="btn-submit">Upload Media to Job Catalog</button>
           </form>
 
           <div id="sp-status" class="status-box"></div>
 
           <div id="sp-summary-box" class="summary-box">
-            <label style="font-size:0.85rem; font-weight:700; color:var(--primary-navy);">Site Photo Upload Summary:</label>
+            <label style="font-size:0.85rem; font-weight:700; color:var(--primary-navy);">Site Media Upload Summary:</label>
             <textarea id="sp-summary-text" readonly></textarea>
             <button type="button" id="btn-sp-copy-summary" class="btn-secondary" style="margin-top:6px; width:100%;">📋 Copy Upload Summary</button>
           </div>
@@ -1820,6 +1924,8 @@
 
     var PHOTO_MAX_DIMENSION = 1600;
     var PHOTO_JPEG_QUALITY = 0.80;
+    var VIDEO_MAX_SECONDS = 15;
+    var VIDEO_MAX_UPLOAD_MB = 20;
 
     var cachedAddresses = [];
     var cachedAddressRecords = [];
@@ -1841,6 +1947,14 @@
     var schedLookupMode = "address";
     var jiFolderStack = [];
     var repFolderStack = [];
+
+    // Video Recorder State
+    var activeVideoRecMode = "wo";
+    var videoRecStream = null;
+    var videoMediaRecorder = null;
+    var videoRecChunks = [];
+    var videoRecInterval = null;
+    var videoRecSecondsLeft = VIDEO_MAX_SECONDS;
 
     var DB_NAME = "BiddisonHubOfflineVault";
     var DB_VERSION = 1;
@@ -1982,9 +2096,9 @@
         items.forEach(function(item) {
           var row = document.createElement('div');
           row.className = 'offline-queue-item';
-          var photoCount = (item.payload && item.payload.photos) ? item.payload.photos.length : 0;
+          var mediaCount = (item.payload && item.payload.photos) ? item.payload.photos.length : 0;
           var infoDiv = document.createElement('div');
-          infoDiv.innerHTML = '<strong>' + escapeHtml(item.label) + '</strong> <span style="color:var(--text-muted);">(' + photoCount + ' photo' + (photoCount === 1 ? '' : 's') + ' • ' + escapeHtml(item.createdAt) + ')</span>';
+          infoDiv.innerHTML = '<strong>' + escapeHtml(item.label) + '</strong> <span style="color:var(--text-muted);">(' + mediaCount + ' item' + (mediaCount === 1 ? '' : 's') + ' • ' + escapeHtml(item.createdAt) + ')</span>';
           row.appendChild(infoDiv);
 
           var delBtn = document.createElement('button');
@@ -2053,7 +2167,7 @@
           .catch(function() {
             syncBtn.disabled = false;
             syncBtn.innerText = '🔄 Sync Pending Uploads Now';
-            alert('Still unable to reach server—check your cell signal or Wi-Fi and tap Sync again. Your photos remain safely saved.');
+            alert('Still unable to reach server—check your cell signal or Wi-Fi and tap Sync again. Your files remain safely saved.');
           });
         }
 
@@ -2061,8 +2175,32 @@
       });
     }
 
-    function compressImageFile(file) {
+    function compressMediaFile(file) {
       return new Promise(function(resolve, reject) {
+        var isVid = file.type && file.type.indexOf("video/") === 0;
+        if (isVid) {
+          var sizeMB = file.size / (1024 * 1024);
+          if (sizeMB > VIDEO_MAX_UPLOAD_MB) {
+            return reject(new Error('"' + file.name + '" is ' + sizeMB.toFixed(1) + ' MB. Please use "Record Video (15s)" or pick a shorter clip under ' + VIDEO_MAX_UPLOAD_MB + ' MB.'));
+          }
+          var vidReader = new FileReader();
+          vidReader.onerror = function() { reject(new Error("Video read failed")); };
+          vidReader.onload = function(ev) {
+            var vDataUrl = ev.target.result;
+            var vBase64 = vDataUrl.split(',')[1];
+            resolve({
+              name: file.name,
+              mimeType: file.type || "video/mp4",
+              base64: vBase64,
+              previewSrc: vDataUrl,
+              isVideo: true,
+              sizeKB: Math.max(1, Math.round((vBase64.length * 0.75) / 1024))
+            });
+          };
+          vidReader.readAsDataURL(file);
+          return;
+        }
+
         var reader = new FileReader();
         reader.onerror = function() { reject(new Error("File read failed")); };
         reader.onload = function(e) {
@@ -2075,6 +2213,7 @@
               mimeType: file.type || "application/octet-stream",
               base64: rawBase64,
               previewSrc: dataUrl,
+              isVideo: false,
               sizeKB: Math.max(1, Math.round((rawBase64.length * 0.75) / 1024))
             });
           }
@@ -2087,6 +2226,7 @@
               mimeType: file.type,
               base64: fallbackBase64,
               previewSrc: dataUrl,
+              isVideo: false,
               sizeKB: Math.max(1, Math.round((fallbackBase64.length * 0.75) / 1024))
             });
           };
@@ -2119,6 +2259,7 @@
               mimeType: "image/jpeg",
               base64: compressedBase64,
               previewSrc: compressedDataUrl,
+              isVideo: false,
               sizeKB: Math.max(1, Math.round((compressedBase64.length * 0.75) / 1024))
             });
           };
@@ -2176,6 +2317,7 @@
     window.onload = function() {
       initTabs();
       initPhotoButtons();
+      initVideoRecorderModal();
       initFormEvents();
       initFileShareModals();
       initSchedulingModule();
@@ -2289,6 +2431,7 @@
 
     function initPhotoButtons() {
       var btnWoCam = document.getElementById('btn-wo-cam');
+      var btnWoVid = document.getElementById('btn-wo-vid-rec');
       var btnWoFile = document.getElementById('btn-wo-file');
       var woCamIn = document.getElementById('wo-cam-input');
       var woFileIn = document.getElementById('wo-file-input');
@@ -2297,12 +2440,16 @@
         btnWoCam.addEventListener('click', function() { woCamIn.click(); });
         woCamIn.addEventListener('change', function() { handlePhotoSelect(this, 'wo'); });
       }
+      if (btnWoVid) {
+        btnWoVid.addEventListener('click', function() { openVideoRecorder('wo'); });
+      }
       if (btnWoFile && woFileIn) {
         btnWoFile.addEventListener('click', function() { woFileIn.click(); });
         woFileIn.addEventListener('change', function() { handlePhotoSelect(this, 'wo'); });
       }
 
       var btnSpCam = document.getElementById('btn-sp-cam');
+      var btnSpVid = document.getElementById('btn-sp-vid-rec');
       var btnSpFile = document.getElementById('btn-sp-file');
       var spCamIn = document.getElementById('sp-cam-input');
       var spFileIn = document.getElementById('sp-file-input');
@@ -2311,10 +2458,177 @@
         btnSpCam.addEventListener('click', function() { spCamIn.click(); });
         spCamIn.addEventListener('change', function() { handlePhotoSelect(this, 'sp'); });
       }
+      if (btnSpVid) {
+        btnSpVid.addEventListener('click', function() { openVideoRecorder('sp'); });
+      }
       if (btnSpFile && spFileIn) {
         btnSpFile.addEventListener('click', function() { spFileIn.click(); });
         spFileIn.addEventListener('change', function() { handlePhotoSelect(this, 'sp'); });
       }
+    }
+
+    // ========================================================================
+    // IN-APP 15-SECOND COMPRESSED VIDEO RECORDER (480p / ~1 Mbps)
+    // ========================================================================
+    function cleanupVideoRecorderStream() {
+      if (videoRecInterval) {
+        clearInterval(videoRecInterval);
+        videoRecInterval = null;
+      }
+      if (videoRecStream) {
+        videoRecStream.getTracks().forEach(function(track) {
+          try { track.stop(); } catch (e) {}
+        });
+        videoRecStream = null;
+      }
+      var preview = document.getElementById('video-rec-preview');
+      if (preview) {
+        preview.srcObject = null;
+      }
+      var dot = document.getElementById('video-rec-dot');
+      if (dot) dot.classList.remove('recording');
+      document.getElementById('btn-start-video-rec').style.display = 'block';
+      document.getElementById('btn-stop-video-rec').style.display = 'none';
+      document.getElementById('video-rec-timer').innerText = '00:' + String(VIDEO_MAX_SECONDS).padStart(2, '0');
+    }
+
+    function closeVideoRecorderModal() {
+      if (videoMediaRecorder && videoMediaRecorder.state === 'recording') {
+        try { videoMediaRecorder.onstop = null; videoMediaRecorder.stop(); } catch (e) {}
+      }
+      videoMediaRecorder = null;
+      videoRecChunks = [];
+      cleanupVideoRecorderStream();
+      document.getElementById('video-recorder-modal').style.display = 'none';
+    }
+
+    function openVideoRecorder(mode) {
+      activeVideoRecMode = mode;
+      cleanupVideoRecorderStream();
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+        alert('Live in-app video recording is not supported by this browser. Use "Gallery / Files" to attach a short video.');
+        return;
+      }
+
+      var modal = document.getElementById('video-recorder-modal');
+      var preview = document.getElementById('video-rec-preview');
+      modal.style.display = 'flex';
+
+      navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: "environment" },
+          width: { ideal: 854, max: 960 },
+          height: { ideal: 480, max: 540 },
+          frameRate: { ideal: 24, max: 30 }
+        },
+        audio: true
+      })
+      .then(function(stream) {
+        videoRecStream = stream;
+        preview.srcObject = stream;
+      })
+      .catch(function(err) {
+        closeVideoRecorderModal();
+        alert('Camera/microphone access denied or unavailable (' + err.message + '). You can still pick a short video via "Gallery / Files".');
+      });
+    }
+
+    function startVideoRecording() {
+      if (!videoRecStream) return;
+      videoRecChunks = [];
+
+      var mimeOptions = [
+        'video/mp4;codecs=avc1,mp4a.40.2',
+        'video/mp4',
+        'video/webm;codecs=vp8,opus',
+        'video/webm'
+      ];
+      var chosenMime = '';
+      for (var i = 0; i < mimeOptions.length; i++) {
+        if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(mimeOptions[i])) {
+          chosenMime = mimeOptions[i];
+          break;
+        }
+      }
+
+      var recOpts = { videoBitsPerSecond: 1000000, audioBitsPerSecond: 64000 };
+      if (chosenMime) recOpts.mimeType = chosenMime;
+
+      try {
+        videoMediaRecorder = new MediaRecorder(videoRecStream, recOpts);
+      } catch (e) {
+        videoMediaRecorder = new MediaRecorder(videoRecStream);
+      }
+
+      videoMediaRecorder.ondataavailable = function(e) {
+        if (e.data && e.data.size > 0) {
+          videoRecChunks.push(e.data);
+        }
+      };
+
+      videoMediaRecorder.onstop = function() {
+        var finalMime = (videoMediaRecorder && videoMediaRecorder.mimeType) || chosenMime || 'video/webm';
+        var ext = (finalMime.indexOf('mp4') !== -1) ? 'mp4' : 'webm';
+        var blob = new Blob(videoRecChunks, { type: finalMime });
+        var stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+        var fileObj = new File([blob], 'Field_Video_' + stamp + '.' + ext, { type: finalMime });
+
+        var targetMode = activeVideoRecMode;
+        cleanupVideoRecorderStream();
+        document.getElementById('video-recorder-modal').style.display = 'none';
+
+        var containerId = (targetMode === 'wo') ? 'wo-photo-list' : 'sp-photo-list';
+        var targetArr = (targetMode === 'wo') ? attachedPhotoFiles : spAttachedPhotoFiles;
+
+        compressMediaFile(fileObj).then(function(item) {
+          targetArr.push({
+            id: Date.now() + Math.random(),
+            name: item.name,
+            mimeType: item.mimeType,
+            base64: item.base64,
+            description: '',
+            previewSrc: item.previewSrc,
+            isVideo: true,
+            sizeKB: item.sizeKB
+          });
+          saveDraftPhotos(targetMode, targetArr);
+          renderPhotoList(containerId, targetArr, targetMode);
+        }).catch(function(err) {
+          alert(err.message);
+        });
+      };
+
+      videoMediaRecorder.start(250);
+      videoRecSecondsLeft = VIDEO_MAX_SECONDS;
+      document.getElementById('video-rec-dot').classList.add('recording');
+      document.getElementById('btn-start-video-rec').style.display = 'none';
+      document.getElementById('btn-stop-video-rec').style.display = 'block';
+      document.getElementById('video-rec-timer').innerText = '00:' + String(videoRecSecondsLeft).padStart(2, '0');
+
+      videoRecInterval = setInterval(function() {
+        videoRecSecondsLeft--;
+        document.getElementById('video-rec-timer').innerText = '00:' + String(Math.max(0, videoRecSecondsLeft)).padStart(2, '0');
+        if (videoRecSecondsLeft <= 0) {
+          stopVideoRecording();
+        }
+      }, 1000);
+    }
+
+    function stopVideoRecording() {
+      if (videoRecInterval) {
+        clearInterval(videoRecInterval);
+        videoRecInterval = null;
+      }
+      if (videoMediaRecorder && videoMediaRecorder.state === 'recording') {
+        videoMediaRecorder.stop();
+      }
+    }
+
+    function initVideoRecorderModal() {
+      document.getElementById('btn-close-video-rec').addEventListener('click', closeVideoRecorderModal);
+      document.getElementById('btn-start-video-rec').addEventListener('click', startVideoRecording);
+      document.getElementById('btn-stop-video-rec').addEventListener('click', stopVideoRecording);
     }
 
     function setWoDeliveryMethod(method) {
@@ -2438,7 +2752,7 @@
       document.getElementById('btn-sp-save-addr').addEventListener('click', function() { saveNewItem('sp-new-address-input', 'add_address', 'sp-new-address-group'); });
 
       document.getElementById('btn-copy-summary').addEventListener('click', function() { copyToClipboard('wo-summary-text', 'Work Order summary copied!'); });
-      document.getElementById('btn-sp-copy-summary').addEventListener('click', function() { copyToClipboard('sp-summary-text', 'Site photo summary copied!'); });
+      document.getElementById('btn-sp-copy-summary').addEventListener('click', function() { copyToClipboard('sp-summary-text', 'Site media summary copied!'); });
 
       // Job Info Category, 3-Tab Sort/Format & In-App Folder Drill-Down Back Button
       document.getElementById('btn-cat-new-homes').addEventListener('click', function() { loadJobInfoCategory('new_homes', this); });
@@ -2742,7 +3056,6 @@
       actionsWrap.className = 'drive-file-actions';
 
       if (isFolder) {
-        // Folders stay strictly inside the app when drilled down
         var openFolderBtn = document.createElement('button');
         openFolderBtn.type = 'button';
         openFolderBtn.className = 'btn-file-act btn-file-open';
@@ -2756,7 +3069,6 @@
         });
         actionsWrap.appendChild(openFolderBtn);
       } else {
-        // Individual files: View, Print, Email (View-Only), Text (View-Only) on the same line
         var viewBtn = document.createElement('button');
         viewBtn.type = 'button';
         viewBtn.className = 'btn-file-act btn-file-open';
@@ -3159,7 +3471,7 @@
         return;
       }
 
-    var selectedText = select.options[select.selectedIndex] ? select.options[select.selectedIndex].textContent : 'Job Folder';
+      var selectedText = select.options[select.selectedIndex] ? select.options[select.selectedIndex].textContent : 'Job Folder';
       jiFolderStack = [{ id: folderId, name: selectedText }];
       fetchAndRenderJiFolder(folderId);
     }
@@ -4511,10 +4823,10 @@
       tempNote.style.fontSize = '0.82rem';
       tempNote.style.color = '#075985';
       tempNote.style.fontWeight = '600';
-      tempNote.innerText = '⏳ Optimizing & backing up ' + filesArray.length + ' photo(s)...';
+      tempNote.innerText = '⏳ Optimizing & backing up ' + filesArray.length + ' file(s)...';
       container.appendChild(tempNote);
 
-      Promise.all(filesArray.map(compressImageFile))
+      Promise.all(filesArray.map(compressMediaFile))
         .then(function(compressedList) {
           var targetArr = (mode === 'wo') ? attachedPhotoFiles : spAttachedPhotoFiles;
           compressedList.forEach(function(item) {
@@ -4525,6 +4837,7 @@
               base64: item.base64,
               description: '',
               previewSrc: item.previewSrc,
+              isVideo: !!item.isVideo,
               sizeKB: item.sizeKB
             });
           });
@@ -4534,8 +4847,17 @@
         })
         .catch(function(err) {
           if (tempNote.parentNode) tempNote.parentNode.removeChild(tempNote);
-          alert('Error processing photo: ' + err.message);
+          input.value = '';
+          alert(err.message);
         });
+    }
+
+    function formatSizeLabel(sizeKB) {
+      if (!sizeKB) return '';
+      if (sizeKB >= 1024) {
+        return (sizeKB / 1024).toFixed(1) + ' MB';
+      }
+      return sizeKB + ' KB';
     }
 
     function renderPhotoList(containerId, listArr, mode) {
@@ -4550,22 +4872,34 @@
         var thumbWrap = document.createElement('div');
         thumbWrap.className = 'photo-thumb-wrap';
 
-        var img = document.createElement('img');
-        img.src = photoObj.previewSrc;
-        img.className = 'photo-thumb';
-        thumbWrap.appendChild(img);
+        var isVid = !!photoObj.isVideo || (photoObj.mimeType && photoObj.mimeType.indexOf('video/') === 0);
+
+        if (isVid) {
+          var vid = document.createElement('video');
+          vid.src = photoObj.previewSrc;
+          vid.className = 'photo-thumb';
+          vid.muted = true;
+          vid.playsInline = true;
+          vid.controls = true;
+          thumbWrap.appendChild(vid);
+        } else {
+          var img = document.createElement('img');
+          img.src = photoObj.previewSrc;
+          img.className = 'photo-thumb';
+          thumbWrap.appendChild(img);
+        }
 
         if (photoObj.sizeKB) {
           var sizeTag = document.createElement('span');
-          sizeTag.className = 'photo-size-tag';
-          sizeTag.innerText = photoObj.sizeKB + ' KB';
+          sizeTag.className = 'photo-size-tag' + (isVid ? ' video-tag' : '');
+          sizeTag.innerText = (isVid ? '🎥 ' : '') + formatSizeLabel(photoObj.sizeKB);
           thumbWrap.appendChild(sizeTag);
         }
 
         var input = document.createElement('input');
         input.type = 'text';
         input.className = 'form-control';
-        input.placeholder = 'Description...';
+        input.placeholder = isVid ? 'Video note / description...' : 'Photo description...';
         input.value = photoObj.description || '';
         input.addEventListener('input', function() {
           listArr[index].description = this.value;
@@ -4647,7 +4981,7 @@
       btn.innerText = "Processing & Sending Work Order...";
       statusBox.className = "status-box status-loading";
       statusBox.style.display = "block";
-      statusBox.innerText = "Saving work order to Google Drive & logging event...";
+      statusBox.innerText = "Saving work order & attachments to Google Drive...";
       smsActionBox.style.display = "none";
       summaryBox.style.display = "none";
 
@@ -4680,9 +5014,12 @@
 
           var photoLinksText = "";
           if (data.photoUrls && data.photoUrls.length > 0) {
-            photoLinksText = "\n\nPhoto Attachments:\n" + data.photoUrls.map(function(url, i) {
-              var desc = attachedPhotoFiles[i] && attachedPhotoFiles[i].description ? ' (' + attachedPhotoFiles[i].description + ')' : '';
-              return '- Photo ' + (i + 1) + desc + ': ' + url;
+            photoLinksText = "\n\nAttachments:\n" + data.photoUrls.map(function(url, i) {
+              var itemObj = attachedPhotoFiles[i];
+              var isVid = itemObj && (itemObj.isVideo || (itemObj.mimeType && itemObj.mimeType.indexOf('video/') === 0));
+              var label = isVid ? 'Video ' + (i + 1) : 'Photo ' + (i + 1);
+              var desc = itemObj && itemObj.description ? ' (' + itemObj.description + ')' : '';
+              return '- ' + label + desc + ': ' + url;
             }).join("\n");
           }
 
@@ -4735,7 +5072,7 @@
             localStorage.setItem('wo_daily_seq', currentDailySeq.toString());
 
             statusBox.className = "status-box status-warning";
-            statusBox.innerHTML = "⚠️ Weak / No Cell Signal — Saved to Offline Queue!<br><small>Your Work Order and photos are safely stored on this device. Tap <strong>Sync Pending Uploads Now</strong> at the top when back in service.</small>";
+            statusBox.innerHTML = "⚠️ Weak / No Cell Signal — Saved to Offline Queue!<br><small>Your Work Order and attachments are safely stored on this device. Tap <strong>Sync Pending Uploads Now</strong> at the top when back in service.</small>";
 
             resetWorkOrderItems();
             document.getElementById('wo-completion-date').value = "";
@@ -4772,11 +5109,11 @@
               return;
             }
             viewDirectBtn.href = (data.status === "success" && data.folderUrl) ? data.folderUrl : (cachedUrl || MASTER_SITE_PHOTOS_DRIVE_URL);
-            viewDirectBtn.innerText = "📁 View This Address Photos";
+            viewDirectBtn.innerText = "📁 View This Address Media";
           })
           .catch(function() {
             viewDirectBtn.href = cachedUrl || MASTER_SITE_PHOTOS_DRIVE_URL;
-            viewDirectBtn.innerText = "📁 View This Address Photos";
+            viewDirectBtn.innerText = "📁 View This Address Media";
           });
       } else {
         modeContainer.style.display = 'none';
@@ -4794,7 +5131,7 @@
 
       var selectedAddress = document.getElementById('sp-address-select').value;
       if (spAttachedPhotoFiles.length === 0) {
-        alert("Please attach at least one photo to upload.");
+        alert("Please attach at least one photo or video to upload.");
         return;
       }
 
@@ -4812,10 +5149,10 @@
       };
 
       btn.disabled = true;
-      btn.innerText = "Uploading Photos to Drive...";
+      btn.innerText = "Uploading Media to Drive...";
       statusBox.className = "status-box status-loading";
       statusBox.style.display = "block";
-      statusBox.innerText = "Saving photos to Google Drive Site Photo Catalog...";
+      statusBox.innerText = "Saving media to Google Drive Site Photo Catalog...";
       summaryBox.style.display = "none";
 
       fetch(withPin(""), {
@@ -4827,7 +5164,7 @@
       .then(function(res) { return res.json(); })
       .then(function(data) {
         btn.disabled = false;
-        btn.innerText = "Upload Photos to Job Catalog";
+        btn.innerText = "Upload Media to Job Catalog";
 
         if (data && data.error === "Unauthorized") {
           handleUnauthorized();
@@ -4836,7 +5173,7 @@
 
         if (data.status === "success" || data.result === "success") {
           statusBox.className = "status-box status-success";
-          statusBox.innerHTML = "Site Photos Uploaded Successfully!<br><small>Cataloged in Google Drive Site Photos folder.</small>";
+          statusBox.innerHTML = "Site Media Uploaded Successfully!<br><small>Cataloged in Google Drive Site Photos folder.</small>";
 
           if (data.folderUrl) {
             localStorage.setItem('sp_folder_url_' + selectedAddress, data.folderUrl);
@@ -4845,17 +5182,20 @@
 
           var photoLinksText = "";
           if (data.photoUrls && data.photoUrls.length > 0) {
-            photoLinksText = "\n\nCataloged Photo Links & Captions:\n" + data.photoUrls.map(function(url, i) {
-              var desc = spAttachedPhotoFiles[i] && spAttachedPhotoFiles[i].description ? ' - Description: "' + spAttachedPhotoFiles[i].description + '"' : ' - (No description)';
-              return '- Photo ' + (i + 1) + desc + '\n  Link: ' + url;
+            photoLinksText = "\n\nCataloged Media Links & Captions:\n" + data.photoUrls.map(function(url, i) {
+              var itemObj = spAttachedPhotoFiles[i];
+              var isVid = itemObj && (itemObj.isVideo || (itemObj.mimeType && itemObj.mimeType.indexOf('video/') === 0));
+              var label = isVid ? 'Video ' + (i + 1) : 'Photo ' + (i + 1);
+              var desc = itemObj && itemObj.description ? ' - Description: "' + itemObj.description + '"' : ' - (No description)';
+              return '- ' + label + desc + '\n  Link: ' + url;
             }).join("\n");
           }
 
           var formattedSummary =
-            'BIDDISON HOMES - SITE PHOTO UPLOAD SUMMARY\n' +
+            'BIDDISON HOMES - SITE MEDIA UPLOAD SUMMARY\n' +
             'Date Uploaded: ' + dateStr + '\n' +
             'Address: ' + selectedAddress + '\n' +
-            'Total Photos: ' + spAttachedPhotoFiles.length + photoLinksText;
+            'Total Items: ' + spAttachedPhotoFiles.length + photoLinksText;
 
           summaryText.value = formattedSummary;
           summaryBox.style.display = "block";
@@ -4865,18 +5205,18 @@
           saveDraftPhotos('sp', []);
         } else {
           statusBox.className = "status-box status-error";
-          statusBox.innerText = "Error: " + (data.message || "Could not upload photos.");
+          statusBox.innerText = "Error: " + (data.message || "Could not upload media.");
         }
       })
       .catch(function() {
         btn.disabled = false;
-        btn.innerText = "Upload Photos to Job Catalog";
+        btn.innerText = "Upload Media to Job Catalog";
 
         var savedCount = spAttachedPhotoFiles.length;
-        enqueueOfflineSubmission('sp', 'Site Photos — ' + selectedAddress, payload)
+        enqueueOfflineSubmission('sp', 'Site Media — ' + selectedAddress, payload)
           .then(function() {
             statusBox.className = "status-box status-warning";
-            statusBox.innerHTML = "⚠️ Weak / No Cell Signal — Photos Saved to Offline Queue!<br><small>All " + savedCount + " photo(s) are safely stored on this device. Tap <strong>Sync Pending Uploads Now</strong> at the top when back in service.</small>";
+            statusBox.innerHTML = "⚠️ Weak / No Cell Signal — Media Saved to Offline Queue!<br><small>All " + savedCount + " file(s) are safely stored on this device. Tap <strong>Sync Pending Uploads Now</strong> at the top when back in service.</small>";
 
             document.getElementById('sp-photo-list').innerHTML = "";
             spAttachedPhotoFiles = [];

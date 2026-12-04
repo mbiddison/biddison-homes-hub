@@ -36,6 +36,17 @@
       padding-bottom: 48px;
     }
 
+    /* OFF-SCREEN FILE INPUTS (MOBILE WEBVIEW / IOS SAFARI SAFE) */
+    .hidden-file-input {
+      position: fixed;
+      left: -9999px;
+      top: -9999px;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
     /* PIN LOCK SCREEN OVERLAY */
     #pin-overlay {
       position: fixed;
@@ -177,6 +188,7 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
+      z-index: 5;
     }
 
     .rec-dot {
@@ -586,12 +598,13 @@
       background-color: #475569;
       color: #ffffff;
       border: none;
-      padding: 10px 8px;
+      padding: 11px 8px;
       font-size: 0.82rem;
       font-weight: 600;
       border-radius: 6px;
       cursor: pointer;
       text-align: center;
+      touch-action: manipulation;
     }
 
     .btn-video-rec {
@@ -599,12 +612,13 @@
       background-color: var(--highlight-blue);
       color: #ffffff;
       border: none;
-      padding: 10px 8px;
+      padding: 11px 8px;
       font-size: 0.82rem;
       font-weight: 700;
       border-radius: 6px;
       cursor: pointer;
       text-align: center;
+      touch-action: manipulation;
     }
 
     .btn-submit {
@@ -619,6 +633,7 @@
       cursor: pointer;
       box-shadow: 0 2px 4px rgba(0,0,0,0.1);
       margin-top: 10px;
+      touch-action: manipulation;
     }
 
     .btn-submit:disabled {
@@ -1393,14 +1408,14 @@
         <button type="button" id="btn-close-video-rec" class="btn-modal-close" aria-label="Close">✖</button>
       </div>
       <div class="video-rec-viewport">
-        <video id="video-rec-preview" autoplay muted playsinline></video>
+        <video id="video-rec-preview" autoplay muted playsinline webkit-playsinline></video>
         <div class="rec-timer-pill">
           <span id="video-rec-dot" class="rec-dot"></span>
           <span id="video-rec-timer">00:15</span>
         </div>
       </div>
       <div id="video-rec-hint" style="font-size:0.78rem; color:var(--text-muted); margin-top:8px; text-align:center;">
-        Compressed 480p web video (~1.5 MB per 15s) for fast job-site upload &amp; trade viewing.
+        Compressed web video (15s max) for fast job-site upload &amp; trade viewing.
       </div>
       <div style="display:flex; gap:10px; margin-top:12px;">
         <button type="button" id="btn-start-video-rec" class="btn-submit" style="margin-top:0; background-color:var(--danger-red);">● Start Recording (15s)</button>
@@ -1607,10 +1622,10 @@
               <button type="button" id="btn-wo-vid-rec" class="btn-video-rec">🎥 Record Video (15s)</button>
               <button type="button" id="btn-wo-file" class="btn-photo">📁 Gallery / Files</button>
             </div>
-            <div class="photo-vault-note">Photos auto-compress to JPEG; videos record at 480p (15s max) or upload from gallery (20 MB max) &amp; share as Drive links.</div>
+            <div class="photo-vault-note">Photos auto-compress to JPEG; videos record (15s max) or upload from gallery (20 MB max) &amp; share as Drive links.</div>
 
-            <input type="file" id="wo-cam-input" accept="image/*" capture="environment" style="display:none;">
-            <input type="file" id="wo-file-input" accept="image/*,video/*" multiple style="display:none;">
+            <input type="file" id="wo-cam-input" class="hidden-file-input" accept="image/*" capture="environment">
+            <input type="file" id="wo-file-input" class="hidden-file-input" accept="image/*,video/*,.heic,.heif,.mov,.mp4" multiple>
 
             <div id="wo-photo-list" class="photo-list"></div>
           </div>
@@ -1731,10 +1746,10 @@
                 <button type="button" id="btn-sp-vid-rec" class="btn-video-rec">🎥 Record Video (15s)</button>
                 <button type="button" id="btn-sp-file" class="btn-photo">📁 Gallery / Files</button>
               </div>
-              <div class="photo-vault-note">Photos auto-compress to JPEG; videos record at 480p (15s max) or upload from gallery (20 MB max).</div>
+              <div class="photo-vault-note">Photos auto-compress to JPEG; videos record (15s max) or upload from gallery (20 MB max).</div>
 
-              <input type="file" id="sp-cam-input" accept="image/*" capture="environment" style="display:none;">
-              <input type="file" id="sp-file-input" accept="image/*,video/*" multiple style="display:none;">
+              <input type="file" id="sp-cam-input" class="hidden-file-input" accept="image/*" capture="environment">
+              <input type="file" id="sp-file-input" class="hidden-file-input" accept="image/*,video/*,.heic,.heif,.mov,.mp4" multiple>
 
               <div id="sp-photo-list" class="photo-list"></div>
             </div>
@@ -1955,6 +1970,7 @@
     var videoRecChunks = [];
     var videoRecInterval = null;
     var videoRecSecondsLeft = VIDEO_MAX_SECONDS;
+    var videoRecChosenMime = "";
 
     var DB_NAME = "BiddisonHubOfflineVault";
     var DB_VERSION = 1;
@@ -2175,22 +2191,40 @@
       });
     }
 
+    function inferMimeFromFilename(fileName, fallbackMime) {
+      if (fallbackMime && fallbackMime !== "application/octet-stream") return fallbackMime;
+      var lower = (fileName || "").toLowerCase();
+      if (lower.endsWith(".mp4") || lower.endsWith(".m4v")) return "video/mp4";
+      if (lower.endsWith(".mov")) return "video/quicktime";
+      if (lower.endsWith(".webm")) return "video/webm";
+      if (lower.endsWith(".3gp")) return "video/3gpp";
+      if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+      if (lower.endsWith(".png")) return "image/png";
+      if (lower.endsWith(".heic")) return "image/heic";
+      if (lower.endsWith(".heif")) return "image/heif";
+      return fallbackMime || "application/octet-stream";
+    }
+
     function compressMediaFile(file) {
       return new Promise(function(resolve, reject) {
-        var isVid = file.type && file.type.indexOf("video/") === 0;
+        var safeName = file.name || ("Field_Media_" + Date.now());
+        var resolvedMime = inferMimeFromFilename(safeName, file.type);
+        var isVid = resolvedMime.indexOf("video/") === 0;
+
         if (isVid) {
           var sizeMB = file.size / (1024 * 1024);
           if (sizeMB > VIDEO_MAX_UPLOAD_MB) {
-            return reject(new Error('"' + file.name + '" is ' + sizeMB.toFixed(1) + ' MB. Please use "Record Video (15s)" or pick a shorter clip under ' + VIDEO_MAX_UPLOAD_MB + ' MB.'));
+            return reject(new Error('"' + safeName + '" is ' + sizeMB.toFixed(1) + ' MB. Please use "Record Video (15s)" or pick a shorter clip under ' + VIDEO_MAX_UPLOAD_MB + ' MB.'));
           }
           var vidReader = new FileReader();
-          vidReader.onerror = function() { reject(new Error("Video read failed")); };
+          vidReader.onerror = function() { reject(new Error("Video read failed on device.")); };
           vidReader.onload = function(ev) {
             var vDataUrl = ev.target.result;
-            var vBase64 = vDataUrl.split(',')[1];
+            var commaIdx = vDataUrl.indexOf(',');
+            var vBase64 = commaIdx !== -1 ? vDataUrl.slice(commaIdx + 1) : vDataUrl;
             resolve({
-              name: file.name,
-              mimeType: file.type || "video/mp4",
+              name: safeName,
+              mimeType: resolvedMime,
               base64: vBase64,
               previewSrc: vDataUrl,
               isVideo: true,
@@ -2202,15 +2236,16 @@
         }
 
         var reader = new FileReader();
-        reader.onerror = function() { reject(new Error("File read failed")); };
+        reader.onerror = function() { reject(new Error("File read failed on device.")); };
         reader.onload = function(e) {
           var dataUrl = e.target.result;
+          var commaIdx = dataUrl.indexOf(',');
+          var rawBase64 = commaIdx !== -1 ? dataUrl.slice(commaIdx + 1) : dataUrl;
 
-          if (!file.type || file.type.indexOf("image/") !== 0) {
-            var rawBase64 = dataUrl.split(',')[1];
+          if (resolvedMime.indexOf("image/") !== 0) {
             return resolve({
-              name: file.name,
-              mimeType: file.type || "application/octet-stream",
+              name: safeName,
+              mimeType: resolvedMime,
               base64: rawBase64,
               previewSrc: dataUrl,
               isVideo: false,
@@ -2220,48 +2255,58 @@
 
           var img = new Image();
           img.onerror = function() {
-            var fallbackBase64 = dataUrl.split(',')[1];
             resolve({
-              name: file.name,
-              mimeType: file.type,
-              base64: fallbackBase64,
+              name: safeName,
+              mimeType: resolvedMime,
+              base64: rawBase64,
               previewSrc: dataUrl,
               isVideo: false,
-              sizeKB: Math.max(1, Math.round((fallbackBase64.length * 0.75) / 1024))
+              sizeKB: Math.max(1, Math.round((rawBase64.length * 0.75) / 1024))
             });
           };
           img.onload = function() {
-            var width = img.width;
-            var height = img.height;
+            try {
+              var width = img.width;
+              var height = img.height;
 
-            if (width > PHOTO_MAX_DIMENSION || height > PHOTO_MAX_DIMENSION) {
-              if (width >= height) {
-                height = Math.round((height * PHOTO_MAX_DIMENSION) / width);
-                width = PHOTO_MAX_DIMENSION;
-              } else {
-                width = Math.round((width * PHOTO_MAX_DIMENSION) / height);
-                height = PHOTO_MAX_DIMENSION;
+              if (width > PHOTO_MAX_DIMENSION || height > PHOTO_MAX_DIMENSION) {
+                if (width >= height) {
+                  height = Math.round((height * PHOTO_MAX_DIMENSION) / width);
+                  width = PHOTO_MAX_DIMENSION;
+                } else {
+                  width = Math.round((width * PHOTO_MAX_DIMENSION) / height);
+                  height = PHOTO_MAX_DIMENSION;
+                }
               }
+
+              var canvas = document.createElement('canvas');
+              canvas.width = width;
+              canvas.height = height;
+              var ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, width, height);
+
+              var compressedDataUrl = canvas.toDataURL('image/jpeg', PHOTO_JPEG_QUALITY);
+              var compressedBase64 = compressedDataUrl.split(',')[1];
+              var baseName = safeName.replace(/\.[^/.]+$/, "");
+
+              resolve({
+                name: baseName + ".jpg",
+                mimeType: "image/jpeg",
+                base64: compressedBase64,
+                previewSrc: compressedDataUrl,
+                isVideo: false,
+                sizeKB: Math.max(1, Math.round((compressedBase64.length * 0.75) / 1024))
+              });
+            } catch (canvasErr) {
+              resolve({
+                name: safeName,
+                mimeType: resolvedMime,
+                base64: rawBase64,
+                previewSrc: dataUrl,
+                isVideo: false,
+                sizeKB: Math.max(1, Math.round((rawBase64.length * 0.75) / 1024))
+              });
             }
-
-            var canvas = document.createElement('canvas');
-            canvas.width = width;
-            canvas.height = height;
-            var ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, width, height);
-
-            var compressedDataUrl = canvas.toDataURL('image/jpeg', PHOTO_JPEG_QUALITY);
-            var compressedBase64 = compressedDataUrl.split(',')[1];
-            var baseName = file.name.replace(/\.[^/.]+$/, "");
-
-            resolve({
-              name: baseName + ".jpg",
-              mimeType: "image/jpeg",
-              base64: compressedBase64,
-              previewSrc: compressedDataUrl,
-              isVideo: false,
-              sizeKB: Math.max(1, Math.round((compressedBase64.length * 0.75) / 1024))
-            });
           };
           img.src = dataUrl;
         };
@@ -2429,6 +2474,12 @@
       });
     }
 
+    function triggerMobileFileInput(inputEl) {
+      if (!inputEl) return;
+      inputEl.value = '';
+      inputEl.click();
+    }
+
     function initPhotoButtons() {
       var btnWoCam = document.getElementById('btn-wo-cam');
       var btnWoVid = document.getElementById('btn-wo-vid-rec');
@@ -2437,14 +2488,14 @@
       var woFileIn = document.getElementById('wo-file-input');
 
       if (btnWoCam && woCamIn) {
-        btnWoCam.addEventListener('click', function() { woCamIn.click(); });
+        btnWoCam.addEventListener('click', function() { triggerMobileFileInput(woCamIn); });
         woCamIn.addEventListener('change', function() { handlePhotoSelect(this, 'wo'); });
       }
       if (btnWoVid) {
         btnWoVid.addEventListener('click', function() { openVideoRecorder('wo'); });
       }
       if (btnWoFile && woFileIn) {
-        btnWoFile.addEventListener('click', function() { woFileIn.click(); });
+        btnWoFile.addEventListener('click', function() { triggerMobileFileInput(woFileIn); });
         woFileIn.addEventListener('change', function() { handlePhotoSelect(this, 'wo'); });
       }
 
@@ -2455,20 +2506,20 @@
       var spFileIn = document.getElementById('sp-file-input');
 
       if (btnSpCam && spCamIn) {
-        btnSpCam.addEventListener('click', function() { spCamIn.click(); });
+        btnSpCam.addEventListener('click', function() { triggerMobileFileInput(spCamIn); });
         spCamIn.addEventListener('change', function() { handlePhotoSelect(this, 'sp'); });
       }
       if (btnSpVid) {
         btnSpVid.addEventListener('click', function() { openVideoRecorder('sp'); });
       }
       if (btnSpFile && spFileIn) {
-        btnSpFile.addEventListener('click', function() { spFileIn.click(); });
+        btnSpFile.addEventListener('click', function() { triggerMobileFileInput(spFileIn); });
         spFileIn.addEventListener('change', function() { handlePhotoSelect(this, 'sp'); });
       }
     }
 
     // ========================================================================
-    // IN-APP 15-SECOND COMPRESSED VIDEO RECORDER (480p / ~1 Mbps)
+    // IN-APP 15-SECOND COMPRESSED VIDEO RECORDER (MOBILE IOS + ANDROID SAFE)
     // ========================================================================
     function cleanupVideoRecorderStream() {
       if (videoRecInterval) {
@@ -2483,6 +2534,7 @@
       }
       var preview = document.getElementById('video-rec-preview');
       if (preview) {
+        try { preview.pause(); } catch (e) {}
         preview.srcObject = null;
       }
       var dot = document.getElementById('video-rec-dot');
@@ -2502,63 +2554,102 @@
       document.getElementById('video-recorder-modal').style.display = 'none';
     }
 
+    function requestMobileCameraStream() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        return Promise.reject(new Error("Camera API unavailable in this browser"));
+      }
+      return navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: "environment" },
+          width: { ideal: 640 },
+          height: { ideal: 480 }
+        },
+        audio: true
+      }).catch(function() {
+        return navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment" },
+          audio: true
+        });
+      }).catch(function() {
+        return navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: false
+        });
+      });
+    }
+
     function openVideoRecorder(mode) {
       activeVideoRecMode = mode;
       cleanupVideoRecorderStream();
 
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
-        alert('Live in-app video recording is not supported by this browser. Use "Gallery / Files" to attach a short video.');
+        alert('Live in-app video recording is not supported by this browser. Use "Gallery / Files" to record or attach a short video.');
         return;
       }
 
       var modal = document.getElementById('video-recorder-modal');
       var preview = document.getElementById('video-rec-preview');
+      preview.setAttribute('playsinline', 'true');
+      preview.setAttribute('webkit-playsinline', 'true');
+      preview.muted = true;
       modal.style.display = 'flex';
 
-      navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: { ideal: "environment" },
-          width: { ideal: 854, max: 960 },
-          height: { ideal: 480, max: 540 },
-          frameRate: { ideal: 24, max: 30 }
-        },
-        audio: true
-      })
-      .then(function(stream) {
-        videoRecStream = stream;
-        preview.srcObject = stream;
-      })
-      .catch(function(err) {
-        closeVideoRecorderModal();
-        alert('Camera/microphone access denied or unavailable (' + err.message + '). You can still pick a short video via "Gallery / Files".');
-      });
+      requestMobileCameraStream()
+        .then(function(stream) {
+          videoRecStream = stream;
+          preview.srcObject = stream;
+          var playPromise = preview.play();
+          if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(function() {});
+          }
+        })
+        .catch(function(err) {
+          closeVideoRecorderModal();
+          alert('Camera access blocked or unavailable (' + (err && err.message ? err.message : 'permission denied') + '). Ensure HTTPS is active and allow Camera/Microphone access, or use "Gallery / Files".');
+        });
     }
 
     function startVideoRecording() {
       if (!videoRecStream) return;
       videoRecChunks = [];
+      videoRecChosenMime = '';
 
       var mimeOptions = [
         'video/mp4;codecs=avc1,mp4a.40.2',
         'video/mp4',
+        'video/webm;codecs=vp9,opus',
         'video/webm;codecs=vp8,opus',
         'video/webm'
       ];
-      var chosenMime = '';
       for (var i = 0; i < mimeOptions.length; i++) {
-        if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(mimeOptions[i])) {
-          chosenMime = mimeOptions[i];
+        if (typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(mimeOptions[i])) {
+          videoRecChosenMime = mimeOptions[i];
           break;
         }
       }
 
-      var recOpts = { videoBitsPerSecond: 1000000, audioBitsPerSecond: 64000 };
-      if (chosenMime) recOpts.mimeType = chosenMime;
+      videoMediaRecorder = null;
+      var attempts = [];
+      if (videoRecChosenMime) {
+        attempts.push({ mimeType: videoRecChosenMime, videoBitsPerSecond: 1000000 });
+        attempts.push({ mimeType: videoRecChosenMime });
+      }
+      attempts.push({ videoBitsPerSecond: 1000000 });
+      attempts.push({});
 
-      try {
-        videoMediaRecorder = new MediaRecorder(videoRecStream, recOpts);
-      } catch (e) {
-        videoMediaRecorder = new MediaRecorder(videoRecStream);
+      for (var a = 0; a < attempts.length; a++) {
+        try {
+          videoMediaRecorder = new MediaRecorder(videoRecStream, attempts[a]);
+          break;
+        } catch (err) {
+          videoMediaRecorder = null;
+        }
+      }
+
+      if (!videoMediaRecorder) {
+        alert('Unable to start mobile video recorder on this device. Please use "Gallery / Files" to record or attach your video.');
+        closeVideoRecorderModal();
+        return;
       }
 
       videoMediaRecorder.ondataavailable = function(e) {
@@ -2568,15 +2659,28 @@
       };
 
       videoMediaRecorder.onstop = function() {
-        var finalMime = (videoMediaRecorder && videoMediaRecorder.mimeType) || chosenMime || 'video/webm';
-        var ext = (finalMime.indexOf('mp4') !== -1) ? 'mp4' : 'webm';
-        var blob = new Blob(videoRecChunks, { type: finalMime });
+        var recordedMime = (videoMediaRecorder && videoMediaRecorder.mimeType) || videoRecChosenMime || 'video/mp4';
+        var ext = (recordedMime.indexOf('webm') !== -1) ? 'webm' : 'mp4';
+        var blob = new Blob(videoRecChunks, { type: recordedMime });
         var stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-        var fileObj = new File([blob], 'Field_Video_' + stamp + '.' + ext, { type: finalMime });
+        var fileName = 'Field_Video_' + stamp + '.' + ext;
+
+        var fileObj;
+        try {
+          fileObj = new File([blob], fileName, { type: recordedMime });
+        } catch (fileErr) {
+          blob.name = fileName;
+          fileObj = blob;
+        }
 
         var targetMode = activeVideoRecMode;
         cleanupVideoRecorderStream();
         document.getElementById('video-recorder-modal').style.display = 'none';
+
+        if (!blob || blob.size === 0) {
+          alert('No video frames were captured. Please try recording again for at least 1 second.');
+          return;
+        }
 
         var containerId = (targetMode === 'wo') ? 'wo-photo-list' : 'sp-photo-list';
         var targetArr = (targetMode === 'wo') ? attachedPhotoFiles : spAttachedPhotoFiles;
@@ -2599,7 +2703,12 @@
         });
       };
 
-      videoMediaRecorder.start(250);
+      try {
+        videoMediaRecorder.start(250);
+      } catch (startErr) {
+        videoMediaRecorder.start();
+      }
+
       videoRecSecondsLeft = VIDEO_MAX_SECONDS;
       document.getElementById('video-rec-dot').classList.add('recording');
       document.getElementById('btn-start-video-rec').style.display = 'none';
@@ -2621,6 +2730,11 @@
         videoRecInterval = null;
       }
       if (videoMediaRecorder && videoMediaRecorder.state === 'recording') {
+        try {
+          if (typeof videoMediaRecorder.requestData === 'function') {
+            videoMediaRecorder.requestData();
+          }
+        } catch (e) {}
         videoMediaRecorder.stop();
       }
     }
@@ -4880,6 +4994,8 @@
           vid.className = 'photo-thumb';
           vid.muted = true;
           vid.playsInline = true;
+          vid.setAttribute('playsinline', 'true');
+          vid.setAttribute('webkit-playsinline', 'true');
           vid.controls = true;
           thumbWrap.appendChild(vid);
         } else {

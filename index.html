@@ -452,6 +452,42 @@
       background-color: #ffffff;
     }
 
+    /* PRIMARY TRADE INLINE MISSING CONTACT WARNING & ENTRY BOX */
+    .primary-contact-warn-box {
+      display: none;
+      margin-top: 8px;
+      padding: 12px;
+      background-color: #fffbeb;
+      border: 1px solid #f59e0b;
+      border-left: 4px solid var(--warn-amber);
+      border-radius: 8px;
+    }
+
+    .primary-contact-warn-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #92400e;
+      margin-bottom: 4px;
+    }
+
+    .primary-contact-warn-sub {
+      font-size: 0.74rem;
+      color: #b45309;
+      margin-bottom: 8px;
+    }
+
+    .primary-contact-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    @media (max-width: 520px) {
+      .primary-contact-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
     /* OPTIONAL 2ND RECIPIENT CARD ON WORK ORDER TAB */
     .second-recip-box {
       display: none;
@@ -1636,7 +1672,7 @@
         <div class="brand-subtitle">In-House Portal</div>
       </div>
       <div class="brand-actions">
-        <span id="portal-version-badge" class="header-version-badge" title="Portal Build Version">v2.8</span>
+        <span id="portal-version-badge" class="header-version-badge" title="Portal Build Version">v2.9</span>
         <button type="button" id="btn-lock-hub" class="btn-lock-hub" title="Lock Hub / Reset PIN">🔒 Lock</button>
       </div>
     </div>
@@ -1701,9 +1737,27 @@
               <option value="">-- Loading Trades from Master Sheet --</option>
             </select>
 
-            <div id="new-trade-group" style="display:none; margin-top:8px;">
-              <input type="text" id="wo-new-trade-input" class="form-control" placeholder="Type contractor name...">
-              <button type="button" id="btn-save-trade" class="btn-secondary" style="margin-top:6px;">Save Trade Partner to Master Sheet</button>
+            <!-- INLINE WARNING & CONTACT ENTRY FOR SELECTED PRIMARY TRADE WHEN EMAIL OR CELL IS MISSING -->
+            <div id="wo-primary-missing-contact-box" class="primary-contact-warn-box">
+              <div id="wo-primary-warn-title" class="primary-contact-warn-title">⚠️ Missing contact info—please add email/cell below</div>
+              <div id="wo-primary-warn-sub" class="primary-contact-warn-sub">Adding contact info here will save it to the Master Registry and notify Mark Biddison to verify.</div>
+              <div class="primary-contact-grid">
+                <input type="email" id="wo-primary-add-email" class="form-control" style="font-size:0.86rem; padding:8px 10px;" placeholder="Enter Trade Email (Column D)...">
+                <input type="tel" id="wo-primary-add-phone" class="form-control" style="font-size:0.86rem; padding:8px 10px;" placeholder="Enter Trade Cell # (Column C)...">
+              </div>
+            </div>
+
+            <!-- ADD NEW TRADE PARTNER + OPTIONAL CONTACT INFO -->
+            <div id="new-trade-group" style="display:none; margin-top:8px; padding:12px; background-color:#f8fafc; border:1px solid #cbd5e1; border-radius:8px;">
+              <input type="text" id="wo-new-trade-input" class="form-control" placeholder="Type new contractor / trade partner name...">
+              <div class="primary-contact-grid" style="margin-top:8px;">
+                <input type="email" id="wo-new-trade-email" class="form-control" style="font-size:0.86rem; padding:8px 10px;" placeholder="Trade Email (Column D)...">
+                <input type="tel" id="wo-new-trade-phone" class="form-control" style="font-size:0.86rem; padding:8px 10px;" placeholder="Trade Cell # (Column C)...">
+              </div>
+              <div style="font-size:0.73rem; color:var(--text-muted); margin-top:5px;">
+                Adding contact info here saves to the Master Registry and alerts Mark to verify.
+              </div>
+              <button type="button" id="btn-save-trade" class="btn-secondary" style="margin-top:8px;">Save Trade Partner to Master Sheet</button>
             </div>
 
             <div class="control-btn-group">
@@ -2102,7 +2156,7 @@
   </div>
 
   <script>
-    var PORTAL_VERSION = "v2.8";
+    var PORTAL_VERSION = "v2.9";
     var APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyOokzt36cDC6wQieC5_QrNxssmL4mER97_08GRECKL5VHI7xLdofj79LsFzLtW9BM/exec";
     var MASTER_SITE_PHOTOS_DRIVE_URL = "https://drive.google.com/drive/folders/1fqLRh4pUmQDPeLBZXl9k93rqLywYMz8a?usp=sharing";
     var PORTAL_TIMEZONE = "America/Chicago";
@@ -3007,6 +3061,62 @@
       document.getElementById('btn-stop-video-rec').addEventListener('click', stopVideoRecording);
     }
 
+    // ========================================================================
+    // PRIMARY TRADE CONTACT CHECK (AUTO-WARNING + INLINE ENTRY FOR MISSING INFO)
+    // ========================================================================
+    function getPrimaryTradeContactRecord(tradeName) {
+      if (!tradeName) return null;
+      var target = tradeName.trim().toLowerCase();
+      return (cachedTradeContacts || []).find(function(tc) {
+        return tc && tc.name && tc.name.trim().toLowerCase() === target;
+      }) || null;
+    }
+
+    function checkPrimaryTradeContactWarning(shouldFocusMissing) {
+      var tradeSel = document.getElementById('wo-trade-select');
+      var warnBox = document.getElementById('wo-primary-missing-contact-box');
+      var warnTitle = document.getElementById('wo-primary-warn-title');
+      var emailInp = document.getElementById('wo-primary-add-email');
+      var phoneInp = document.getElementById('wo-primary-add-phone');
+      var methodEl = document.getElementById('wo-delivery-method');
+
+      if (!tradeSel || !warnBox || !emailInp || !phoneInp) return;
+
+      var selectedTrade = tradeSel.value.trim();
+      var method = methodEl ? methodEl.value : 'email';
+
+      if (!selectedTrade) {
+        warnBox.style.display = 'none';
+        emailInp.value = '';
+        phoneInp.value = '';
+        return;
+      }
+
+      var rec = getPrimaryTradeContactRecord(selectedTrade);
+      var existingEmail = rec && rec.email ? rec.email.trim() : '';
+      var existingPhone = rec && rec.phone ? rec.phone.trim() : '';
+
+      var missingEmail = (method === 'email' && !existingEmail);
+      var missingPhone = (method === 'sms' && !existingPhone);
+
+      if (missingEmail || missingPhone) {
+        warnBox.style.display = 'block';
+        if (missingEmail) {
+          warnTitle.innerText = '⚠️ Missing email for ' + selectedTrade + ' — please add contact info below';
+          emailInp.style.display = 'block';
+          phoneInp.style.display = existingPhone ? 'none' : 'block';
+          if (shouldFocusMissing) emailInp.focus();
+        } else {
+          warnTitle.innerText = '⚠️ Missing cell # for ' + selectedTrade + ' — please add contact info below';
+          phoneInp.style.display = 'block';
+          emailInp.style.display = existingEmail ? 'none' : 'block';
+          if (shouldFocusMissing) phoneInp.focus();
+        }
+      } else {
+        warnBox.style.display = 'none';
+      }
+    }
+
     function setWoDeliveryMethod(method) {
       document.getElementById('wo-delivery-method').value = method;
       document.getElementById('wo-sms-action-box').style.display = 'none';
@@ -3027,6 +3137,8 @@
         btnEmail.classList.remove('active');
         btnEmail.innerText = '✉️ Auto-Email';
       }
+
+      checkPrimaryTradeContactWarning(false);
     }
 
     function buildUniversalSmsUri(phoneNumber, messageBody) {
@@ -3327,6 +3439,12 @@
       document.getElementById('wo-supervisor').addEventListener('change', updateSpecialInstructions);
       document.getElementById('wo-form').addEventListener('submit', handleWorkOrderSubmit);
       document.getElementById('sp-form').addEventListener('submit', handleSitePhotoSubmit);
+
+      document.getElementById('wo-trade-select').addEventListener('change', function() {
+        document.getElementById('wo-primary-add-email').value = '';
+        document.getElementById('wo-primary-add-phone').value = '';
+        checkPrimaryTradeContactWarning(true);
+      });
 
       document.getElementById('btn-wo-mode-email').addEventListener('click', function() { setWoDeliveryMethod('email'); });
       document.getElementById('btn-wo-mode-sms').addEventListener('click', function() { setWoDeliveryMethod('sms'); });
@@ -3768,6 +3886,7 @@
             } catch (e) {}
             populateDropdowns();
             populateSecondRecipientDropdown();
+            checkPrimaryTradeContactWarning(false);
             renderFilteredJobInfoDropdown();
             renderFilteredSchedDropdown();
           }
@@ -3793,6 +3912,7 @@
             if (savedSups) cachedSupervisors = JSON.parse(savedSups);
             populateDropdowns();
             populateSecondRecipientDropdown();
+            checkPrimaryTradeContactWarning(false);
             renderFilteredJobInfoDropdown();
             renderFilteredSchedDropdown();
           } catch (e) {}
@@ -5292,82 +5412,71 @@
               title: entry.title,
               status: entry.status || (entry.scheduledDays > 0 ? "Scheduled" : "Used"),
               usedDays: Number(entry.usedDays || 0),
-              scheduledDays: Number(entry.scheduledDays || 0),
-              days: Number(entry.days || 0),
-              excludedHolidays: entry.excludedHolidays || []
+              scheduledDays: Number(entry.scheduledDays || 0)
             });
           });
 
           return `
-            <tr>
-              <td style="padding:10px 12px; border-bottom:1px solid #e2e8f0;">
-                <div style="font-weight:700; color:#1a2b4c;">${escapeHtml(emp.name)}</div>
-                <div style="font-size:12px; color:#64748b;">${escapeHtml(emp.role || "")}</div>
-              </td>
-              <td style="padding:10px 12px; border-bottom:1px solid #e2e8f0; text-align:center; font-weight:700; color:#15803d;">${used}</td>
-              <td style="padding:10px 12px; border-bottom:1px solid #e2e8f0; text-align:center; font-weight:700; color:#b45309;">${sched}</td>
-              <td style="padding:10px 12px; border-bottom:1px solid #e2e8f0; text-align:center; font-weight:800; color:#1a2b4c; background:#f8fafc;">${tot}</td>
+            <tr style="border-bottom:1px solid #e2e8f0;">
+              <td style="padding:11px 12px; font-weight:600; color:#1e293b;">${escapeHtml(emp.name)}</td>
+              <td style="padding:11px 12px; text-align:center; font-weight:700; color:#b45309;">${used}</td>
+              <td style="padding:11px 12px; text-align:center; font-weight:700; color:#0369a1;">${sched}</td>
+              <td style="padding:11px 12px; text-align:center; font-weight:800; color:#0f172a; background:#f8fafc;">${tot}</td>
             </tr>
           `;
         }).join("");
 
         if (summaryGrid) {
-          summaryGrid.style.display = "block";
           summaryGrid.innerHTML = `
-            <div class="vac-table-wrap" style="margin-bottom:18px;">
-              <table class="vac-table">
+            <div style="overflow-x:auto; border:1px solid #cbd5e1; border-radius:8px; background:#ffffff; box-shadow:0 1px 2px rgba(0,0,0,0.04);">
+              <table style="width:100%; border-collapse:collapse; font-size:14px;">
                 <thead>
-                  <tr>
-                    <th>Employee (${escapeHtml(year)})</th>
-                    <th style="text-align:center;">Used</th>
-                    <th style="text-align:center;">Scheduled</th>
-                    <th style="text-align:center;">Grand Total</th>
+                  <tr style="background:#1a2b4c; color:#ffffff; text-align:left;">
+                    <th style="padding:10px 12px;">Employee</th>
+                    <th style="padding:10px 12px; text-align:center;">Days Used</th>
+                    <th style="padding:10px 12px; text-align:center;">Days Scheduled</th>
+                    <th style="padding:10px 12px; text-align:center;">Total Planned (${escapeHtml(year)})</th>
                   </tr>
                 </thead>
                 <tbody>
-                  ${summaryRows || '<tr><td colspan="4" style="padding:12px; text-align:center; color:#64748b;">No active employees found in Master Registry.</td></tr>'}
-                </tbody>
-                <tfoot>
-                  <tr style="background:#f1f5f9; font-weight:800; color:#1a2b4c; border-top:2px solid #cbd5e1;">
-                    <td style="padding:10px 12px;">${escapeHtml(year)} Team Grand Total</td>
-                    <td style="padding:10px 12px; text-align:center; color:#15803d;">${grandUsed}</td>
-                    <td style="padding:10px 12px; text-align:center; color:#b45309;">${grandScheduled}</td>
-                    <td style="padding:10px 12px; text-align:center;">${grandTotal}</td>
+                  ${summaryRows}
+                  <tr style="background:#f1f5f9; border-top:2px solid #94a3b8; font-weight:800; color:#0f172a;">
+                    <td style="padding:11px 12px;">Team Total</td>
+                    <td style="padding:11px 12px; text-align:center; color:#b45309;">${grandUsed}</td>
+                    <td style="padding:11px 12px; text-align:center; color:#0369a1;">${grandScheduled}</td>
+                    <td style="padding:11px 12px; text-align:center;">${grandTotal}</td>
                   </tr>
-                </tfoot>
+                </tbody>
               </table>
             </div>
           `;
         }
 
-        allEntries.sort(function(a, b) { return a.sortTime - b.sortTime; });
+        allEntries.sort(function(a, b) {
+          return a.sortTime - b.sortTime;
+        });
 
         if (tableBody) {
           if (allEntries.length === 0) {
-            tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:16px; color:#64748b;">No vacation or time-off entries found on the calendar for ' + escapeHtml(year) + '.</td></tr>';
+            tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:16px; color:#64748b;">No vacation or time-off calendar events found for ' + escapeHtml(year) + '.</td></tr>';
           } else {
             tableBody.innerHTML = allEntries.map(function(item) {
-              const badgeStyle = item.status === "Scheduled"
-                ? "background:#fef3c7; color:#92400e; border:1px solid #fcd34d;"
-                : (item.status === "In Progress"
-                    ? "background:#e0f2fe; color:#075985; border:1px solid #7dd3fc;"
-                    : "background:#dcfce7; color:#166534; border:1px solid #86efac;");
-
-              const holidayNote = (item.excludedHolidays && item.excludedHolidays.length > 0)
-                ? `<div style="font-size:11px; color:#64748b; margin-top:2px;">Excludes: ${escapeHtml(item.excludedHolidays.join(", "))}</div>`
-                : "";
-
+              const isScheduled = item.status === "Scheduled";
+              const badgeStyle = isScheduled
+                ? "background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd;"
+                : "background:#fef3c7; color:#b45309; border:1px solid #fde68a;";
               return `
-                <tr>
-                  <td style="white-space:nowrap;">${escapeHtml(item.dateRange)}</td>
-                  <td style="font-weight:600;">${escapeHtml(item.employee)}</td>
-                  <td>
-                    <div>${escapeHtml(item.title)}</div>
-                    ${holidayNote}
+                <tr style="border-bottom:1px solid #e2e8f0;">
+                  <td style="padding:10px 12px; white-space:nowrap; font-weight:500;">${escapeHtml(item.dateRange)}</td>
+                  <td style="padding:10px 12px; font-weight:600; color:#1e293b;">${escapeHtml(item.employee)}</td>
+                  <td style="padding:10px 12px; color:#334155;">${escapeHtml(item.title)}</td>
+                  <td style="padding:10px 12px; text-align:center;">
+                    <span style="display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:600; ${badgeStyle}">
+                      ${escapeHtml(item.status)}
+                    </span>
                   </td>
-                  <td style="text-align:center;"><span style="display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:700; ${badgeStyle}">${escapeHtml(item.status)}</span></td>
-                  <td style="text-align:center; font-weight:600; color:#15803d;">${item.usedDays || "-"}</td>
-                  <td style="text-align:center; font-weight:600; color:#b45309;">${item.scheduledDays || "-"}</td>
+                  <td style="padding:10px 12px; text-align:center; font-weight:600; color:#b45309;">${item.usedDays || "-"}</td>
+                  <td style="padding:10px 12px; text-align:center; font-weight:600; color:#0369a1;">${item.scheduledDays || "-"}</td>
                 </tr>
               `;
             }).join("");
@@ -5375,49 +5484,68 @@
         }
       } catch (err) {
         if (summaryGrid) {
-          summaryGrid.innerHTML = '<div style="padding:12px; color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px;">Error loading vacation tracker: ' + escapeHtml(err.message) + '</div>';
-        }
-        if (tableBody) {
-          tableBody.innerHTML = '';
+          summaryGrid.innerHTML = '<div style="padding:12px; color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px;">Error loading Vacation Tracker: ' + escapeHtml(err.message) + '</div>';
         }
       }
     }
 
     function refreshWorkOrderHeader() {
       var ct = getCentralTimeInfo();
-      var dateKey = ct.dateKey;
+      var headerBadge = document.getElementById('wo-live-header');
+      headerBadge.innerText = "WO #: " + ct.dateKey + "-" + currentDailySeq;
 
-      var lastSeqDate = localStorage.getItem('wo_last_seq_date');
-      var seq = parseInt(localStorage.getItem('wo_daily_seq') || '0', 10);
-
-      currentDailySeq = (lastSeqDate !== dateKey) ? 1 : (seq + 1);
-      var formattedSeq = String(currentDailySeq).padStart(3, '0');
-      currentWoNumber = dateKey + "-" + formattedSeq;
-
-      document.getElementById('wo-live-header').innerText = "WO #: " + currentWoNumber;
-    }
-
-    function updateSpecialInstructions() {
-      var sup = document.getElementById('wo-supervisor').value;
-      var firstName = sup.split(" ")[0];
-      document.getElementById('wo-special').value =
-        "Please verify all work items above have been completed and job site has been cleaned and contact " + firstName + " with any questions.";
+      fetch(withPin("endpoint=get_next_wo"))
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+          if (data && data.error === "Unauthorized") {
+            handleUnauthorized();
+            return;
+          }
+          if (data && data.status === "success") {
+            currentWoNumber = data.woNumber;
+            currentDailySeq = data.dailySeq;
+            headerBadge.innerText = "WO #: " + currentWoNumber;
+          }
+        })
+        .catch(function() {
+          currentWoNumber = ct.dateKey + "-" + currentDailySeq;
+          headerBadge.innerText = "WO #: " + currentWoNumber;
+        });
     }
 
     function toggleGroup(id) {
       var el = document.getElementById(id);
-      el.style.display = (el.style.display === 'none' || el.style.display === '') ? 'block' : 'none';
+      if (el) el.style.display = (el.style.display === 'none' || el.style.display === '') ? 'block' : 'none';
     }
 
     function saveNewItem(inputId, actionType, groupId) {
       var val = document.getElementById(inputId).value.trim();
-      if (!val) { alert("Please enter a valid name or address."); return; }
+      if (!val) return alert("Please enter a value before saving.");
+
+      var btn = event.target;
+      var origText = btn.innerText;
+      btn.innerText = "Saving...";
+      btn.disabled = true;
+
+      var addedBySupervisor = (document.getElementById('wo-supervisor') ? document.getElementById('wo-supervisor').value : '').trim();
+      var newTradeEmail = (actionType === 'add_trade' && document.getElementById('wo-new-trade-email'))
+        ? document.getElementById('wo-new-trade-email').value.trim()
+        : '';
+      var newTradePhone = (actionType === 'add_trade' && document.getElementById('wo-new-trade-phone'))
+        ? document.getElementById('wo-new-trade-phone').value.trim()
+        : '';
 
       fetch(withPin(""), {
         method: "POST",
         mode: "cors",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ action: actionType, value: val })
+        body: JSON.stringify({
+          action: actionType,
+          value: val,
+          newTradeEmail: newTradeEmail,
+          newTradePhone: newTradePhone,
+          contactAddedBy: addedBySupervisor
+        })
       })
       .then(function(res) { return res.json(); })
       .then(function(data) {
@@ -5427,151 +5555,156 @@
         }
         if (data.status === "success") {
           if (actionType === 'add_address') {
-            cachedAddresses.push(val);
+            if (cachedAddresses.indexOf(val) === -1) cachedAddresses.push(val);
             cachedAddresses.sort();
-            cachedAddressRecords.push({ address: val, jobNumber: "", name: "", label: val });
+            if (!cachedAddressRecords.some(function(r) { return r.address === val; })) {
+              cachedAddressRecords.push({ address: val, jobNumber: "", name: "", label: val });
+            }
           } else {
-            cachedTrades.push(val);
+            if (cachedTrades.indexOf(val) === -1) cachedTrades.push(val);
             cachedTrades.sort();
+
+            var existingIdx = (cachedTradeContacts || []).findIndex(function(tc) {
+              return tc && tc.name && tc.name.trim().toLowerCase() === val.toLowerCase();
+            });
+            if (existingIdx !== -1) {
+              if (newTradeEmail) cachedTradeContacts[existingIdx].email = newTradeEmail;
+              if (newTradePhone) cachedTradeContacts[existingIdx].phone = newTradePhone;
+            } else {
+              cachedTradeContacts.push({
+                name: val,
+                phone: newTradePhone,
+                email: newTradeEmail
+              });
+            }
           }
+
           populateDropdowns();
+          populateSecondRecipientDropdown();
+
+          if (actionType === 'add_address') {
+            document.getElementById('wo-address-select').value = val;
+            document.getElementById('sp-address-select').value = val;
+            spOnAddressChange();
+          } else {
+            document.getElementById('wo-trade-select').value = val;
+            if (document.getElementById('wo-new-trade-email')) document.getElementById('wo-new-trade-email').value = '';
+            if (document.getElementById('wo-new-trade-phone')) document.getElementById('wo-new-trade-phone').value = '';
+            checkPrimaryTradeContactWarning(false);
+          }
+
           document.getElementById(inputId).value = '';
           document.getElementById(groupId).style.display = 'none';
-          alert("Saved to Master Sheet.");
+          alert(data.message || "Saved to Master Sheet.");
+        } else {
+          alert("Error saving: " + (data.message || "Unknown error"));
         }
       })
-      .catch(function() {
-        alert("Unable to save while offline. Please try again when connected.");
+      .catch(function() { alert("Network error saving item."); })
+      .finally(function() {
+        btn.innerText = origText;
+        btn.disabled = false;
       });
     }
 
-    function spOnAddressChange() {
-      var selectedAddr = document.getElementById('sp-address-select').value;
-      var container = document.getElementById('sp-action-mode-container');
-      var uploadSec = document.getElementById('sp-upload-section');
-      var viewLink = document.getElementById('btn-mode-view-direct');
-
-      if (!selectedAddr) {
-        container.style.display = 'none';
-        uploadSec.style.display = 'none';
-        return;
-      }
-
-      container.style.display = 'block';
-      uploadSec.style.display = 'none';
-      viewLink.href = MASTER_SITE_PHOTOS_DRIVE_URL;
-
-      fetch(withPin("endpoint=get_site_folder&address=" + encodeURIComponent(selectedAddr)))
-        .then(function(res) { return res.json(); })
-        .then(function(data) {
-          if (data && data.error === "Unauthorized") {
-            handleUnauthorized();
-            return;
-          }
-          if (data.status === "success" && data.folderUrl) {
-            viewLink.href = data.folderUrl;
-          }
-        })
-        .catch(function() {
-          viewLink.href = MASTER_SITE_PHOTOS_DRIVE_URL;
-        });
+    function updateSpecialInstructions() {
+      var sup = document.getElementById('wo-supervisor').value || "James Johnson";
+      var firstName = sup.split(" ")[0];
+      document.getElementById('wo-special').value =
+        "Please verify all work items above have been completed and job site has been cleaned and contact " + firstName + " with any questions.";
     }
 
-    function handlePhotoSelect(inputEl, mode) {
-      if (!inputEl.files || inputEl.files.length === 0) return;
+    function handlePhotoSelect(input, mode) {
+      var files = input.files;
+      if (!files || files.length === 0) return;
 
-      var files = Array.from(inputEl.files);
-      var targetArr = (mode === 'wo') ? attachedPhotoFiles : spAttachedPhotoFiles;
       var containerId = (mode === 'wo') ? 'wo-photo-list' : 'sp-photo-list';
+      var targetArray = (mode === 'wo') ? attachedPhotoFiles : spAttachedPhotoFiles;
 
-      var statusId = (mode === 'wo') ? 'wo-status' : 'sp-status';
-      var statusEl = document.getElementById(statusId);
-      if (statusEl) {
-        statusEl.className = 'status-box status-loading';
-        statusEl.style.display = 'block';
-        statusEl.innerText = 'Preparing ' + files.length + ' media item' + (files.length > 1 ? 's' : '') + ' & saving to device vault...';
+      var listEl = document.getElementById(containerId);
+      var loadingNote = document.createElement('div');
+      loadingNote.style.fontSize = '0.8rem';
+      loadingNote.style.color = '#075985';
+      loadingNote.style.fontWeight = '600';
+      loadingNote.innerText = '⏳ Preparing ' + files.length + ' media item' + (files.length > 1 ? 's' : '') + '...';
+      listEl.appendChild(loadingNote);
+
+      var promises = [];
+      for (var i = 0; i < files.length; i++) {
+        promises.push(compressMediaFile(files[i]));
       }
 
-      var idx = 0;
-      function nextFile() {
-        if (idx >= files.length) {
-          inputEl.value = '';
-          saveDraftPhotos(mode, targetArr);
-          renderPhotoList(containerId, targetArr, mode);
-          if (statusEl) statusEl.style.display = 'none';
-          return;
-        }
-        compressMediaFile(files[idx])
-          .then(function(item) {
-            targetArr.push({
+      Promise.allSettled(promises).then(function(results) {
+        if (loadingNote.parentNode) loadingNote.parentNode.removeChild(loadingNote);
+
+        var errorMessages = [];
+        results.forEach(function(res) {
+          if (res.status === 'fulfilled' && res.value) {
+            targetArray.push({
               id: Date.now() + Math.random(),
-              name: item.name,
-              mimeType: item.mimeType,
-              base64: item.base64,
+              name: res.value.name,
+              mimeType: res.value.mimeType,
+              base64: res.value.base64,
               description: '',
-              previewSrc: item.previewSrc,
-              isVideo: !!item.isVideo,
-              sizeKB: item.sizeKB
+              previewSrc: res.value.previewSrc,
+              isVideo: !!res.value.isVideo,
+              sizeKB: res.value.sizeKB
             });
-            idx++;
-            nextFile();
-          })
-          .catch(function(err) {
-            alert(err.message);
-            idx++;
-            nextFile();
-          });
-      }
-      nextFile();
+          } else if (res.status === 'rejected' && res.reason) {
+            errorMessages.push(res.reason.message || 'Unsupported media file');
+          }
+        });
+
+        saveDraftPhotos(mode, targetArray);
+        renderPhotoList(containerId, targetArray, mode);
+
+        if (errorMessages.length > 0) {
+          alert(errorMessages.join('\n'));
+        }
+      });
     }
 
-    function renderPhotoList(containerId, targetArr, mode) {
+    function renderPhotoList(containerId, arrayRef, mode) {
       var listEl = document.getElementById(containerId);
       listEl.innerHTML = '';
 
-      targetArr.forEach(function(item, idx) {
+      arrayRef.forEach(function(photo) {
         var row = document.createElement('div');
         row.className = 'photo-item';
 
         var thumbWrap = document.createElement('div');
         thumbWrap.className = 'photo-thumb-wrap';
 
-        if (item.isVideo || (item.mimeType && item.mimeType.indexOf('video/') === 0)) {
+        if (photo.isVideo) {
           var vidThumb = document.createElement('video');
+          vidThumb.src = photo.previewSrc;
           vidThumb.className = 'photo-thumb';
-          vidThumb.src = item.previewSrc || ('data:' + item.mimeType + ';base64,' + item.base64);
           vidThumb.muted = true;
           vidThumb.playsInline = true;
-          vidThumb.setAttribute('playsinline', 'true');
-          vidThumb.preload = 'metadata';
           thumbWrap.appendChild(vidThumb);
         } else {
           var img = document.createElement('img');
+          img.src = photo.previewSrc;
           img.className = 'photo-thumb';
-          img.src = item.previewSrc || ('data:' + item.mimeType + ';base64,' + item.base64);
           thumbWrap.appendChild(img);
         }
 
         var sizeTag = document.createElement('span');
-        var kb = item.sizeKB || Math.max(1, Math.round((item.base64.length * 0.75) / 1024));
-        if (item.isVideo || (item.mimeType && item.mimeType.indexOf('video/') === 0)) {
-          sizeTag.className = 'photo-size-tag video-tag';
-          sizeTag.innerText = '🎥 ' + (kb >= 1024 ? (kb / 1024).toFixed(1) + ' MB' : kb + ' KB');
-        } else {
-          sizeTag.className = 'photo-size-tag';
-          sizeTag.innerText = kb + ' KB';
-        }
+        var sizeLabel = photo.sizeKB >= 1024 ? ((photo.sizeKB / 1024).toFixed(1) + ' MB') : (photo.sizeKB + ' KB');
+        sizeTag.className = 'photo-size-tag' + (photo.isVideo ? ' video-tag' : '');
+        sizeTag.innerText = (photo.isVideo ? '🎥 ' : '') + sizeLabel;
         thumbWrap.appendChild(sizeTag);
 
         var descInput = document.createElement('input');
         descInput.type = 'text';
         descInput.className = 'form-control';
         descInput.style.flex = '1';
-        descInput.placeholder = (item.isVideo ? 'Video #' : 'Photo #') + (idx + 1) + ' caption/note (optional)...';
-        descInput.value = item.description || '';
-        descInput.addEventListener('input', function() {
-          targetArr[idx].description = this.value;
-          saveDraftPhotos(mode, targetArr);
+        descInput.style.fontSize = '0.85rem';
+        descInput.placeholder = photo.isVideo ? 'Enter video note / description...' : 'Enter photo description...';
+        descInput.value = photo.description || '';
+        descInput.addEventListener('input', function(e) {
+          photo.description = e.target.value;
+          saveDraftPhotos(mode, arrayRef);
         });
 
         var delBtn = document.createElement('button');
@@ -5579,9 +5712,10 @@
         delBtn.className = 'btn-remove-photo';
         delBtn.innerText = '✖';
         delBtn.addEventListener('click', function() {
-          targetArr.splice(idx, 1);
-          saveDraftPhotos(mode, targetArr);
-          renderPhotoList(containerId, targetArr, mode);
+          var idx = arrayRef.findIndex(function(p) { return p.id === photo.id; });
+          if (idx > -1) arrayRef.splice(idx, 1);
+          saveDraftPhotos(mode, arrayRef);
+          renderPhotoList(containerId, arrayRef, mode);
         });
 
         row.appendChild(thumbWrap);
@@ -5591,112 +5725,115 @@
       });
     }
 
+    function getFormattedWorkItems() {
+      var inputs = document.querySelectorAll('.wo-item-input');
+      var lines = [];
+      var counter = 1;
+      inputs.forEach(function(inp) {
+        var val = inp.value.trim();
+        if (val) {
+          lines.push(counter + ". " + val);
+          counter++;
+        }
+      });
+      return lines.join("\n");
+    }
+
     function handleWorkOrderSubmit(e) {
       e.preventDefault();
       var btn = document.getElementById('wo-btn');
-      var status = document.getElementById('wo-status');
+      var statusBox = document.getElementById('wo-status');
       var summaryBox = document.getElementById('wo-summary-box');
+      var summaryText = document.getElementById('wo-summary-text');
       var smsBox = document.getElementById('wo-sms-action-box');
-      var launchSmsBtn = document.getElementById('btn-wo-launch-sms');
-      var launchSmsBtn2 = document.getElementById('btn-wo-launch-sms-2');
+      var smsLaunchBtn = document.getElementById('btn-wo-launch-sms');
+      var smsLaunchBtn2 = document.getElementById('btn-wo-launch-sms-2');
 
       var address = document.getElementById('wo-address-select').value;
       var completionDate = document.getElementById('wo-completion-date').value;
       var trade = document.getElementById('wo-trade-select').value;
       var supervisor = document.getElementById('wo-supervisor').value;
-      var special = document.getElementById('wo-special').value.trim();
+      var workItems = getFormattedWorkItems();
+      var specialInstructions = document.getElementById('wo-special').value.trim();
       var deliveryMethod = document.getElementById('wo-delivery-method').value;
 
-      // 2nd Recipient Values (Radio Channel First + Master Registry Locked)
+      // Primary trade newly entered missing contact info (Save-Back Flag)
+      var addedPrimaryEmail = (document.getElementById('wo-primary-add-email') ? document.getElementById('wo-primary-add-email').value : '').trim();
+      var addedPrimaryPhone = (document.getElementById('wo-primary-add-phone') ? document.getElementById('wo-primary-add-phone').value : '').trim();
+      var hasPrimaryContactAddition = !!(addedPrimaryEmail || addedPrimaryPhone);
+
+      // Optional 2nd Recipient (Channel Radio First -> Master Registry -> Individual Send)
+      var secondRecipBox = document.getElementById('wo-second-recip-box');
+      var isSecondBoxOpen = secondRecipBox && secondRecipBox.style.display === 'block';
       var secondChannel = getSecondRecipientChannel();
-      var secondName = (document.getElementById('wo-second-name') ? document.getElementById('wo-second-name').value.trim() : '');
-      var secondEmail = (document.getElementById('wo-second-email') ? document.getElementById('wo-second-email').value.trim() : '');
-      var secondPhone = (document.getElementById('wo-second-phone') ? document.getElementById('wo-second-phone').value.trim() : '');
-      var secondBox = document.getElementById('wo-second-recip-box');
-      var isSecondOpen = secondBox && secondBox.style.display === 'block';
-      var secondWarnEl = document.getElementById('wo-second-inline-warn');
+      var secondName = isSecondBoxOpen ? document.getElementById('wo-second-name').value.trim() : '';
+      var secondEmail = (isSecondBoxOpen && secondChannel === 'email') ? document.getElementById('wo-second-email').value.trim() : '';
+      var secondPhone = (isSecondBoxOpen && secondChannel === 'sms') ? document.getElementById('wo-second-phone').value.trim() : '';
 
-      if (isSecondOpen && secondChannel === 'email' && secondName && !secondEmail) {
-        if (secondWarnEl) {
-          secondWarnEl.innerHTML = '⚠️ Please enter an email address for <strong>' + escapeHtml(secondName) + '</strong> (or click "Remove 2nd").';
-          secondWarnEl.style.display = 'block';
+      if (isSecondBoxOpen) {
+        if (secondChannel === 'email' && secondName && !secondEmail) {
+          var warnEl = document.getElementById('wo-second-inline-warn');
+          warnEl.innerHTML = '⚠️ Please enter the <strong>2nd Email Address</strong> below (or switch the radio button above to Text/SMS).';
+          warnEl.style.display = 'block';
+          document.getElementById('wo-second-email').focus();
+          return;
         }
-        document.getElementById('wo-second-email').focus();
-        return;
-      }
-
-      if (isSecondOpen && secondChannel === 'sms' && secondName && !secondPhone) {
-        if (secondWarnEl) {
-          secondWarnEl.innerHTML = '⚠️ Please enter a cell phone number for <strong>' + escapeHtml(secondName) + '</strong> (or click "Remove 2nd").';
-          secondWarnEl.style.display = 'block';
+        if (secondChannel === 'sms' && secondName && !secondPhone) {
+          var warnElSms = document.getElementById('wo-second-inline-warn');
+          warnElSms.innerHTML = '⚠️ Please enter the <strong>2nd Cell #</strong> below (or switch the radio button above to Email).';
+          warnElSms.style.display = 'block';
+          document.getElementById('wo-second-phone').focus();
+          return;
         }
-        document.getElementById('wo-second-phone').focus();
+      }
+
+      if (!workItems) {
+        alert("Please enter at least one Work Item instruction.");
         return;
       }
 
-      if (secondChannel !== 'email') secondEmail = '';
-      if (secondChannel !== 'sms') secondPhone = '';
-
-      var itemInputs = document.querySelectorAll('#wo-items-container .wo-item-input');
-      var items = [];
-      itemInputs.forEach(function(inp) {
-        var val = inp.value.trim();
-        if (val) items.push(val);
-      });
-
-      if (items.length === 0) {
-        alert("Please enter at least one work item instruction.");
-        return;
-      }
+      smsBox.style.display = 'none';
+      smsLaunchBtn.style.display = 'none';
+      smsLaunchBtn2.style.display = 'none';
 
       var ct = getCentralTimeInfo();
-      var dateKey = ct.dateKey;
-      var timestamp = ct.timestamp;
-      var formattedItems = items.map(function(it, idx) { return (idx + 1) + ". " + it; }).join("\n");
-
-      btn.disabled = true;
-      btn.innerText = "Processing Work Order...";
-      status.className = "status-box status-loading";
-      status.style.display = "block";
-      status.innerText = attachedPhotoFiles.length > 0
-        ? "Uploading " + attachedPhotoFiles.length + " media attachment(s) & logging Work Order..."
-        : "Logging Work Order & generating links...";
-      summaryBox.style.display = "none";
-      smsBox.style.display = "none";
-      launchSmsBtn.style.display = "none";
-      launchSmsBtn2.style.display = "none";
-
-      var localPhotosPayload = attachedPhotoFiles.map(function(p) {
-        return {
-          name: p.name,
-          mimeType: p.mimeType,
-          base64: p.base64,
-          description: p.description || ""
-        };
+      var woNumToSubmit = currentWoNumber || (ct.dateKey + "-" + currentDailySeq);
+      var photosPayload = attachedPhotoFiles.map(function(p) {
+        return { name: p.name, mimeType: p.mimeType, base64: p.base64, description: p.description };
       });
 
       var payload = {
         action: "create_work_order",
-        woNumber: currentWoNumber,
-        dateKey: dateKey,
+        woNumber: woNumToSubmit,
         dailySeq: currentDailySeq,
-        timestamp: timestamp,
-        timeZone: PORTAL_TIMEZONE,
-        createdDateChicago: ct.isoDate,
         address: address,
         completionDate: completionDate,
         trade: trade,
+        newTradeEmail: addedPrimaryEmail,
+        newTradePhone: addedPrimaryPhone,
+        tradeContactUpdated: hasPrimaryContactAddition,
+        contactAddedBy: supervisor,
         secondRecipientChannel: secondChannel,
         secondRecipientName: secondName,
-        secondRecipientEmail: secondEmail,
-        secondRecipientPhone: secondPhone,
+        secondEmail: secondEmail,
+        secondPhone: secondPhone,
         supervisor: supervisor,
-        items: items,
-        formattedItems: formattedItems,
-        special: special,
+        workItems: workItems,
+        specialInstructions: specialInstructions,
         deliveryMethod: deliveryMethod,
-        photos: localPhotosPayload
+        timeZone: PORTAL_TIMEZONE,
+        localDateKey: ct.dateKey,
+        localIsoDate: ct.isoDate,
+        localSlashDate: ct.slashDate,
+        localTimestamp: ct.timestamp,
+        photos: photosPayload
       };
+
+      btn.disabled = true;
+      btn.innerText = (deliveryMethod === 'email') ? "Generating & Emailing Work Order..." : "Generating Work Order & Media Links...";
+      statusBox.className = "status-box status-loading";
+      statusBox.style.display = "block";
+      statusBox.innerText = "Saving Work Order, uploading media, and logging to Drive & Calendar...";
 
       fetch(withPin(""), {
         method: "POST",
@@ -5706,155 +5843,228 @@
       })
       .then(function(res) { return res.json(); })
       .then(function(data) {
-        btn.disabled = false;
-        btn.innerText = "Generate & Send Work Order";
-
         if (data && data.error === "Unauthorized") {
           handleUnauthorized();
           return;
         }
-
-        if (data.status === "success") {
-          var finalWo = data.woNumber || currentWoNumber;
-          var finalSeq = data.dailySeq || currentDailySeq;
-
-          localStorage.setItem('wo_last_seq_date', dateKey);
-          localStorage.setItem('wo_daily_seq', String(finalSeq));
-
-          var uploadedMedia = extractUploadedMediaList(data, localPhotosPayload);
-          var rawCalUrl = buildGoogleCalendarAddUrl({
-            woNumber: finalWo,
-            address: address,
-            trade: trade,
-            supervisor: supervisor,
-            completionDate: completionDate,
-            fallbackIsoDate: ct.isoDate
-          });
-
-          var mediaShortPromises = uploadedMedia.map(function(m) {
-            return shortenUrlForSms(m.url).then(function(shortU) {
-              return { name: m.name, url: shortU, description: m.description };
+        if (data && (data.status === "success" || data.result === "success")) {
+          // Update local cache immediately if missing primary contact info was added
+          if (hasPrimaryContactAddition && trade) {
+            var existingIdx = (cachedTradeContacts || []).findIndex(function(tc) {
+              return tc && tc.name && tc.name.trim().toLowerCase() === trade.trim().toLowerCase();
             });
-          });
-
-          Promise.all([shortenUrlForSms(rawCalUrl), Promise.all(mediaShortPromises)]).then(function(shortResults) {
-            var calUrl = shortResults[0];
-            var shortMediaList = shortResults[1];
-
-            var mediaLinksBlock = "";
-            if (shortMediaList.length > 0) {
-              mediaLinksBlock = "\n\nATTACHED MEDIA:\n" + shortMediaList.map(function(m, idx) {
-                var descPart = m.description ? (" (" + m.description + ")") : "";
-                return (idx + 1) + ". " + m.name + descPart + ": " + m.url;
-              }).join("\n");
+            if (existingIdx !== -1) {
+              if (addedPrimaryEmail) cachedTradeContacts[existingIdx].email = addedPrimaryEmail;
+              if (addedPrimaryPhone) cachedTradeContacts[existingIdx].phone = addedPrimaryPhone;
+            } else {
+              cachedTradeContacts.push({
+                name: trade,
+                email: addedPrimaryEmail,
+                phone: addedPrimaryPhone
+              });
             }
+            try {
+              localStorage.setItem('biddison_cached_trade_contacts', JSON.stringify(cachedTradeContacts));
+            } catch (e) {}
+            populateSecondRecipientDropdown();
+          }
 
-            var smsBody =
-              "BIDDISON HOMES | WORK ORDER\n" +
-              "WO #: " + finalWo + "\n" +
-              "Job Site: " + address + "\n" +
-              "Trade Partner: " + trade + "\n" +
-              (completionDate ? "Target Completion Date: " + completionDate + "\n" : "") +
-              "Supervisor: " + supervisor + "\n\n" +
-              "WORK ITEMS:\n" + formattedItems + "\n\n" +
-              "SPECIAL INSTRUCTIONS:\n" + special +
-              mediaLinksBlock + "\n\n" +
-              "ADD TO CALENDAR:\n" + calUrl;
+          var uploadedMedia = extractUploadedMediaList(data, photosPayload);
+          var rawCalendarUrl = (data && data.calendarAddUrl)
+            ? data.calendarAddUrl
+            : buildGoogleCalendarAddUrl({
+                woNumber: data.woNumber || woNumToSubmit,
+                address: address,
+                trade: trade,
+                supervisor: supervisor,
+                completionDate: completionDate,
+                fallbackIsoDate: ct.isoDate
+              });
 
-            status.className = "status-box status-success";
-            status.innerText = data.message;
+          var urlListToShorten = uploadedMedia.map(function(m) { return m.url; });
+          urlListToShorten.push(rawCalendarUrl);
 
-            var hasPrimarySms = (deliveryMethod === 'sms');
-            var hasSecondSms = (secondChannel === 'sms' && !!secondPhone);
+          Promise.all(urlListToShorten.map(function(u) { return shortenUrlForSms(u); }))
+            .then(function(shortenedResults) {
+              var shortCalUrl = shortenedResults[shortenedResults.length - 1] || rawCalendarUrl;
+              var mediaLines = [];
+              uploadedMedia.forEach(function(m, idx) {
+                var sUrl = shortenedResults[idx] || m.url;
+                var label = m.description ? m.description : m.name;
+                mediaLines.push((idx + 1) + ". " + label + ":\n" + sUrl);
+              });
 
-            if (hasPrimarySms || hasSecondSms) {
-              smsBox.style.display = "block";
+              var summaryLines = [
+                "BIDDISON HOMES - WORK ORDER",
+                "WO #: " + (data.woNumber || woNumToSubmit),
+                "Date: " + ct.slashDate + (completionDate ? (" | Target: " + completionDate) : ""),
+                "Job Address: " + address,
+                "Trade Partner: " + trade,
+                "Supervisor: " + supervisor,
+                "",
+                "WORK ITEMS:",
+                workItems
+              ];
 
-              if (hasPrimarySms) {
-                launchSmsBtn.href = buildUniversalSmsUri(data.tradePhone || "", smsBody);
-                launchSmsBtn.innerText = "📲 Tap to Open & Send Text Message to " + trade;
-                launchSmsBtn.style.display = "block";
-              } else {
-                launchSmsBtn.style.display = "none";
+              if (mediaLines.length > 0) {
+                summaryLines.push("");
+                summaryLines.push("PHOTOS / VIDEOS:");
+                summaryLines.push(mediaLines.join("\n"));
               }
 
-              if (hasSecondSms) {
-                var secondLabel = secondName ? (secondName + " (" + secondPhone + ")") : secondPhone;
-                launchSmsBtn2.href = buildUniversalSmsUri(secondPhone, smsBody);
-                launchSmsBtn2.innerText = "📲 Tap to Text 2nd Recipient: " + secondLabel;
-                launchSmsBtn2.style.display = "block";
-              } else {
-                launchSmsBtn2.style.display = "none";
+              if (specialInstructions) {
+                summaryLines.push("");
+                summaryLines.push("INSTRUCTIONS:");
+                summaryLines.push(specialInstructions);
               }
-            }
 
-            document.getElementById('wo-summary-text').value = smsBody;
-            summaryBox.style.display = "block";
+              summaryLines.push("");
+              summaryLines.push("Add to Google Calendar:");
+              summaryLines.push(shortCalUrl);
 
-            attachedPhotoFiles = [];
-            saveDraftPhotos('wo', []);
-            document.getElementById('wo-photo-list').innerHTML = '';
-            document.getElementById('wo-completion-date').value = '';
-            clearSecondRecipientInputs();
-            resetWorkOrderItems();
-            refreshWorkOrderHeader();
-          });
+              var smsFriendlySummary = summaryLines.join("\n");
+
+              statusBox.className = "status-box status-success";
+              statusBox.innerText = data.message || "Work Order logged to Drive & Calendar.";
+              summaryText.value = smsFriendlySummary;
+              summaryBox.style.display = "block";
+
+              var needPrimarySms = (deliveryMethod === 'sms');
+              var needSecondSms = (isSecondBoxOpen && secondChannel === 'sms' && !!secondPhone);
+
+              if (needPrimarySms || needSecondSms) {
+                smsBox.style.display = 'block';
+
+                if (needPrimarySms) {
+                  var primaryPhone = (data && data.tradePhone) ? data.tradePhone : addedPrimaryPhone;
+                  if (!primaryPhone) {
+                    var tcMatch = getPrimaryTradeContactRecord(trade);
+                    if (tcMatch && tcMatch.phone) primaryPhone = tcMatch.phone;
+                  }
+                  smsLaunchBtn.href = buildUniversalSmsUri(primaryPhone, smsFriendlySummary);
+                  smsLaunchBtn.innerText = primaryPhone
+                    ? ('📲 Tap to Text ' + trade + ' (' + primaryPhone + ')')
+                    : ('📲 Tap to Open Messages for ' + trade);
+                  smsLaunchBtn.style.display = 'block';
+                }
+
+                if (needSecondSms) {
+                  smsLaunchBtn2.href = buildUniversalSmsUri(secondPhone, smsFriendlySummary);
+                  var secondLabel = secondName ? (secondName + ' (' + secondPhone + ')') : secondPhone;
+                  smsLaunchBtn2.innerText = '📲 Tap to Text 2nd Recipient: ' + secondLabel;
+                  smsLaunchBtn2.style.display = 'block';
+                }
+
+                if (needPrimarySms && !needSecondSms) {
+                  window.location.href = smsLaunchBtn.href;
+                }
+              }
+
+              attachedPhotoFiles = [];
+              saveDraftPhotos('wo', attachedPhotoFiles);
+              document.getElementById('wo-photo-list').innerHTML = '';
+              document.getElementById('wo-primary-add-email').value = '';
+              document.getElementById('wo-primary-add-phone').value = '';
+              document.getElementById('wo-primary-missing-contact-box').style.display = 'none';
+              clearSecondRecipientInputs();
+              resetWorkOrderItems();
+              currentDailySeq++;
+              refreshWorkOrderHeader();
+            });
         } else {
-          status.className = "status-box status-error";
-          status.innerText = "Error: " + (data.message || "Unable to complete request.");
+          statusBox.className = "status-box status-error";
+          statusBox.innerText = "Error: " + (data ? data.message : "Unknown response");
         }
       })
       .catch(function() {
+        var queueLabel = "WO " + woNumToSubmit + " • " + address + " (" + trade + ")";
+        enqueueOfflineSubmission("work_order", queueLabel, payload).then(function() {
+          statusBox.className = "status-box status-warning";
+          statusBox.innerText = "⚠️ Weak/No Signal: Work Order & media saved safely to your device's Offline Queue! Tap 'Sync Pending Uploads Now' at the top once back on signal.";
+          attachedPhotoFiles = [];
+          saveDraftPhotos('wo', attachedPhotoFiles);
+          document.getElementById('wo-photo-list').innerHTML = '';
+        }).catch(function() {
+          statusBox.className = "status-box status-error";
+          statusBox.innerText = "Network error submitting Work Order. Your media is still attached—please retry once signal returns.";
+        });
+      })
+      .finally(function() {
         btn.disabled = false;
         btn.innerText = "Generate & Send Work Order";
-        var queueLabel = "WO " + currentWoNumber + " - " + address + " (" + trade + ")";
-        enqueueOfflineSubmission("work_order", queueLabel, payload).then(function() {
-          status.className = "status-box status-warning";
-          status.innerText = "No signal—Work Order & " + attachedPhotoFiles.length + " media item(s) saved safely to Offline Queue above. Tap 'Sync Pending Uploads Now' when back online.";
-          attachedPhotoFiles = [];
-          saveDraftPhotos('wo', []);
-          document.getElementById('wo-photo-list').innerHTML = '';
-        });
       });
+    }
+
+    function spOnAddressChange() {
+      var address = document.getElementById('sp-address-select').value;
+      var actionContainer = document.getElementById('sp-action-mode-container');
+      var uploadSection = document.getElementById('sp-upload-section');
+      var directBtn = document.getElementById('btn-mode-view-direct');
+
+      if (!address) {
+        actionContainer.style.display = 'none';
+        uploadSection.style.display = 'none';
+        return;
+      }
+
+      actionContainer.style.display = 'block';
+      uploadSection.style.display = 'none';
+      directBtn.href = MASTER_SITE_PHOTOS_DRIVE_URL;
+      directBtn.innerText = "⏳ Finding Folder...";
+
+      fetch(withPin("endpoint=get_photo_folder_url&address=" + encodeURIComponent(address)))
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+          if (data && data.error === "Unauthorized") {
+            handleUnauthorized();
+            return;
+          }
+          if (data.status === "success" && data.folderUrl) {
+            directBtn.href = data.folderUrl;
+            directBtn.innerText = "📁 View This Address Media";
+          } else {
+            directBtn.href = MASTER_SITE_PHOTOS_DRIVE_URL;
+            directBtn.innerText = "📁 View All Job Photos";
+          }
+        })
+        .catch(function() {
+          directBtn.href = MASTER_SITE_PHOTOS_DRIVE_URL;
+          directBtn.innerText = "📁 View All Job Photos";
+        });
     }
 
     function handleSitePhotoSubmit(e) {
       e.preventDefault();
-      var btn = document.getElementById('sp-btn');
-      var status = document.getElementById('sp-status');
-      var summaryBox = document.getElementById('sp-summary-box');
-
       var address = document.getElementById('sp-address-select').value;
-      if (!address) { alert("Please select a job site address."); return; }
-      if (spAttachedPhotoFiles.length === 0) { alert("Please capture or select at least one photo or video."); return; }
+      if (!address) return alert("Select a job site address first.");
+      if (spAttachedPhotoFiles.length === 0) return alert("Please attach at least one photo or video.");
+
+      var btn = document.getElementById('sp-btn');
+      var statusBox = document.getElementById('sp-status');
+      var summaryBox = document.getElementById('sp-summary-box');
+      var summaryText = document.getElementById('sp-summary-text');
 
       var ct = getCentralTimeInfo();
-      var timestamp = ct.timestamp;
-
-      btn.disabled = true;
-      btn.innerText = "Uploading Media to Catalog...";
-      status.className = "status-box status-loading";
-      status.style.display = "block";
-      status.innerText = "Uploading " + spAttachedPhotoFiles.length + " media file(s) to Google Drive...";
-      summaryBox.style.display = "none";
-
-      var localPhotosPayload = spAttachedPhotoFiles.map(function(p) {
-        return {
-          name: p.name,
-          mimeType: p.mimeType,
-          base64: p.base64,
-          description: p.description || ""
-        };
+      var photosPayload = spAttachedPhotoFiles.map(function(p) {
+        return { name: p.name, mimeType: p.mimeType, base64: p.base64, description: p.description };
       });
 
       var payload = {
         action: "upload_site_photos",
-        timestamp: timestamp,
-        timeZone: PORTAL_TIMEZONE,
-        uploadedDateChicago: ct.isoDate,
         address: address,
-        photos: localPhotosPayload
+        timeZone: PORTAL_TIMEZONE,
+        localDateKey: ct.dateKey,
+        localIsoDate: ct.isoDate,
+        localSlashDate: ct.slashDate,
+        localTimestamp: ct.timestamp,
+        photos: photosPayload
       };
+
+      btn.disabled = true;
+      btn.innerText = "Uploading Media...";
+      statusBox.className = "status-box status-loading";
+      statusBox.style.display = "block";
+      statusBox.innerText = "Uploading compressed media to Drive Catalog...";
 
       fetch(withPin(""), {
         method: "POST",
@@ -5864,82 +6074,83 @@
       })
       .then(function(res) { return res.json(); })
       .then(function(data) {
-        btn.disabled = false;
-        btn.innerText = "Upload Media to Job Catalog";
-
         if (data && data.error === "Unauthorized") {
           handleUnauthorized();
           return;
         }
-
-        if (data.status === "success") {
-          var uploadedMedia = extractUploadedMediaList(data, localPhotosPayload);
-          var mediaShortPromises = uploadedMedia.map(function(m) {
-            return shortenUrlForSms(m.url).then(function(shortU) {
-              return { name: m.name, url: shortU, description: m.description };
-            });
-          });
-
-          Promise.all(mediaShortPromises).then(function(shortMediaList) {
-            status.className = "status-box status-success";
-            status.innerText = data.message;
-
-            var summaryLines = [
-              "BIDDISON HOMES | SITE MEDIA UPLOAD",
-              "Job Site: " + address,
-              "Uploaded: " + timestamp,
-              "Count: " + localPhotosPayload.length + " file(s)"
-            ];
-
-            if (data.folderUrl) {
-              summaryLines.push("Job Folder: " + data.folderUrl);
-            }
-
-            if (shortMediaList.length > 0) {
-              summaryLines.push("");
-              summaryLines.push("UPLOADED FILE LINKS:");
-              shortMediaList.forEach(function(m, idx) {
-                var descPart = m.description ? (" (" + m.description + ")") : "";
-                summaryLines.push((idx + 1) + ". " + m.name + descPart + ": " + m.url);
+        if (data && (data.status === "success" || data.result === "success")) {
+          var uploadedMedia = extractUploadedMediaList(data, photosPayload);
+          Promise.all(uploadedMedia.map(function(m) { return shortenUrlForSms(m.url); }))
+            .then(function(shortenedUrls) {
+              var mediaLines = [];
+              uploadedMedia.forEach(function(m, idx) {
+                var sUrl = shortenedUrls[idx] || m.url;
+                var label = m.description ? m.description : m.name;
+                mediaLines.push((idx + 1) + ". " + label + ":\n" + sUrl);
               });
-            }
 
-            document.getElementById('sp-summary-text').value = summaryLines.join("\n");
-            summaryBox.style.display = "block";
+              var summaryLines = [
+                "BIDDISON HOMES - SITE MEDIA UPLOAD",
+                "Job Address: " + address,
+                "Date: " + ct.slashDate
+              ];
+              if (mediaLines.length > 0) {
+                summaryLines.push("");
+                summaryLines.push("SHORTENED DRIVE LINKS:");
+                summaryLines.push(mediaLines.join("\n"));
+              }
+              if (data.summaryText) {
+                summaryLines.push("");
+                summaryLines.push(data.summaryText);
+              }
 
-            spAttachedPhotoFiles = [];
-            saveDraftPhotos('sp', []);
-            document.getElementById('sp-photo-list').innerHTML = '';
-            spOnAddressChange();
-          });
+              statusBox.className = "status-box status-success";
+              statusBox.innerText = data.message || "Site media uploaded to Drive.";
+              summaryText.value = summaryLines.join("\n");
+              summaryBox.style.display = "block";
+              spAttachedPhotoFiles = [];
+              saveDraftPhotos('sp', spAttachedPhotoFiles);
+              document.getElementById('sp-photo-list').innerHTML = '';
+              spOnAddressChange();
+            });
         } else {
-          status.className = "status-box status-error";
-          status.innerText = "Error: " + (data.message || "Unable to upload media.");
+          statusBox.className = "status-box status-error";
+          statusBox.innerText = "Error: " + (data ? data.message : "Upload failed");
         }
       })
       .catch(function() {
+        var queueLabel = "Site Media • " + address;
+        enqueueOfflineSubmission("site_photos", queueLabel, payload).then(function() {
+          statusBox.className = "status-box status-warning";
+          statusBox.innerText = "⚠️ Weak/No Signal: Media saved safely to your device's Offline Queue! Tap 'Sync Pending Uploads Now' at the top once back on signal.";
+          spAttachedPhotoFiles = [];
+          saveDraftPhotos('sp', spAttachedPhotoFiles);
+          document.getElementById('sp-photo-list').innerHTML = '';
+        }).catch(function() {
+          statusBox.className = "status-box status-error";
+          statusBox.innerText = "Network error uploading media. Your files are still attached—please retry once signal returns.";
+        });
+      })
+      .finally(function() {
         btn.disabled = false;
         btn.innerText = "Upload Media to Job Catalog";
-        var queueLabel = "Site Media - " + address;
-        enqueueOfflineSubmission("site_photos", queueLabel, payload).then(function() {
-          status.className = "status-box status-warning";
-          status.innerText = "No signal—" + spAttachedPhotoFiles.length + " media file(s) saved safely to Offline Queue above. Tap 'Sync Pending Uploads Now' when back online.";
-          spAttachedPhotoFiles = [];
-          saveDraftPhotos('sp', []);
-          document.getElementById('sp-photo-list').innerHTML = '';
-        });
       });
     }
 
-    function copyToClipboard(elementId, successMessage) {
-      var el = document.getElementById(elementId);
-      el.select();
-      el.setSelectionRange(0, 99999);
-      if (navigator.clipboard && window.isSecureContext) {
-        navigator.clipboard.writeText(el.value).then(function() { alert(successMessage); });
+    function copyToClipboard(elementId, successMsg) {
+      var copyText = document.getElementById(elementId);
+      copyText.select();
+      copyText.setSelectionRange(0, 99999);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(copyText.value).then(function() {
+          alert(successMsg);
+        }).catch(function() {
+          document.execCommand("copy");
+          alert(successMsg);
+        });
       } else {
         document.execCommand("copy");
-        alert(successMessage);
+        alert(successMsg);
       }
     }
   </script>

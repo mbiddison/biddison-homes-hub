@@ -1636,7 +1636,7 @@
         <div class="brand-subtitle">In-House Portal</div>
       </div>
       <div class="brand-actions">
-        <span id="portal-version-badge" class="header-version-badge" title="Portal Build Version">v2.7</span>
+        <span id="portal-version-badge" class="header-version-badge" title="Portal Build Version">v2.8</span>
         <button type="button" id="btn-lock-hub" class="btn-lock-hub" title="Lock Hub / Reset PIN">🔒 Lock</button>
       </div>
     </div>
@@ -2102,7 +2102,7 @@
   </div>
 
   <script>
-    var PORTAL_VERSION = "v2.7";
+    var PORTAL_VERSION = "v2.8";
     var APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyOokzt36cDC6wQieC5_QrNxssmL4mER97_08GRECKL5VHI7xLdofj79LsFzLtW9BM/exec";
     var MASTER_SITE_PHOTOS_DRIVE_URL = "https://drive.google.com/drive/folders/1fqLRh4pUmQDPeLBZXl9k93rqLywYMz8a?usp=sharing";
     var PORTAL_TIMEZONE = "America/Chicago";
@@ -3051,22 +3051,14 @@
         endCompact = '' + y + m + d;
       }
 
-      var title = 'BIDDISON WO ' + opts.woNumber + ' - ' + opts.trade + ' (' + opts.address + ')';
-      var details =
-        'BIDDISON HOMES | WORK ORDER\n' +
-        'WO #: ' + opts.woNumber + '\n' +
-        'Job Site: ' + opts.address + '\n' +
-        'Trade Partner: ' + opts.trade + '\n' +
-        'Supervisor: ' + opts.supervisor + '\n\n' +
-        'WORK ITEMS:\n' + opts.formattedItems + '\n\n' +
-        'SPECIAL INSTRUCTIONS:\n' + opts.special +
-        (opts.mediaLinksText || '');
+      var title = 'BIDDISON WO ' + opts.woNumber + ' - ' + opts.trade;
+      var shortDetails = 'WO #' + opts.woNumber + ' | Supervisor: ' + opts.supervisor;
 
       return 'https://calendar.google.com/calendar/render?action=TEMPLATE' +
         '&text=' + encodeURIComponent(title) +
         '&dates=' + startCompact + '/' + endCompact +
         '&location=' + encodeURIComponent(opts.address || '') +
-        '&details=' + encodeURIComponent(details);
+        '&details=' + encodeURIComponent(shortDetails);
     }
 
     function extractUploadedMediaList(data, localPhotosPayload) {
@@ -5414,7 +5406,7 @@
 
     function toggleGroup(id) {
       var el = document.getElementById(id);
-      el.style.display = (el.style.display === "none" || el.style.display === "") ? "block" : "none";
+      el.style.display = (el.style.display === 'none' || el.style.display === '') ? 'block' : 'none';
     }
 
     function saveNewItem(inputId, actionType, groupId) {
@@ -5434,159 +5426,42 @@
           return;
         }
         if (data.status === "success") {
-          if (actionType === "add_address") {
-            if (cachedAddresses.indexOf(val) === -1) cachedAddresses.push(val);
+          if (actionType === 'add_address') {
+            cachedAddresses.push(val);
             cachedAddresses.sort();
             cachedAddressRecords.push({ address: val, jobNumber: "", name: "", label: val });
-            populateDropdowns();
-            document.getElementById('wo-address-select').value = val;
-            document.getElementById('sp-address-select').value = val;
-            spOnAddressChange();
           } else {
-            if (cachedTrades.indexOf(val) === -1) cachedTrades.push(val);
+            cachedTrades.push(val);
             cachedTrades.sort();
-            populateDropdowns();
-            document.getElementById('wo-trade-select').value = val;
           }
-          document.getElementById(inputId).value = "";
-          document.getElementById(groupId).style.display = "none";
-        } else {
-          alert("Error saving to Google Sheet: " + (data.message || "Unknown error"));
+          populateDropdowns();
+          document.getElementById(inputId).value = '';
+          document.getElementById(groupId).style.display = 'none';
+          alert("Saved to Master Sheet.");
         }
       })
-      .catch(function(err) {
-        console.error("Save error:", err);
-        alert("Network error: Could not save to Google Sheet.");
+      .catch(function() {
+        alert("Unable to save while offline. Please try again when connected.");
       });
-    }
-
-    function handlePhotoSelect(input, mode) {
-      if (!input.files || input.files.length === 0) return;
-      var files = Array.from(input.files);
-      var containerId = (mode === 'wo') ? 'wo-photo-list' : 'sp-photo-list';
-      var targetArr = (mode === 'wo') ? attachedPhotoFiles : spAttachedPhotoFiles;
-
-      var listEl = document.getElementById(containerId);
-      var loadingNotice = document.createElement('div');
-      loadingNotice.style.fontSize = '0.82rem';
-      loadingNotice.style.color = '#075985';
-      loadingNotice.style.fontWeight = '700';
-      loadingNotice.innerText = '⏳ Preparing ' + files.length + ' file' + (files.length > 1 ? 's' : '') + ' for fast upload...';
-      listEl.appendChild(loadingNotice);
-
-      Promise.all(files.map(function(f) {
-        return compressMediaFile(f).then(function(item) {
-          targetArr.push({
-            id: Date.now() + Math.random(),
-            name: item.name,
-            mimeType: item.mimeType,
-            base64: item.base64,
-            description: '',
-            previewSrc: item.previewSrc,
-            isVideo: item.isVideo,
-            sizeKB: item.sizeKB
-          });
-        }).catch(function(err) {
-          alert(err.message);
-        });
-      })).then(function() {
-        saveDraftPhotos(mode, targetArr);
-        renderPhotoList(containerId, targetArr, mode);
-      });
-    }
-
-    function renderPhotoList(containerId, arrayRef, mode) {
-      var listEl = document.getElementById(containerId);
-      listEl.innerHTML = '';
-
-      arrayRef.forEach(function(item, index) {
-        var row = document.createElement('div');
-        row.className = 'photo-item';
-
-        var thumbWrap = document.createElement('div');
-        thumbWrap.className = 'photo-thumb-wrap';
-
-        var thumbEl;
-        if (item.isVideo) {
-          thumbEl = document.createElement('video');
-          thumbEl.className = 'photo-thumb';
-          thumbEl.src = item.previewSrc;
-          thumbEl.muted = true;
-          thumbEl.playsInline = true;
-          thumbEl.preload = 'metadata';
-        } else {
-          thumbEl = document.createElement('img');
-          thumbEl.className = 'photo-thumb';
-          thumbEl.src = item.previewSrc;
-        }
-        thumbWrap.appendChild(thumbEl);
-
-        if (item.sizeKB) {
-          var sizeTag = document.createElement('span');
-          sizeTag.className = 'photo-size-tag' + (item.isVideo ? ' video-tag' : '');
-          sizeTag.innerText = (item.isVideo ? 'VID ' : '') + item.sizeKB + ' KB';
-          thumbWrap.appendChild(sizeTag);
-        }
-        row.appendChild(thumbWrap);
-
-        var input = document.createElement('input');
-        input.type = 'text';
-        input.className = 'form-control';
-        input.placeholder = item.isVideo ? 'Add video note/description...' : 'Add photo note/description...';
-        input.value = item.description;
-        input.addEventListener('input', function() {
-          arrayRef[index].description = this.value;
-          saveDraftPhotos(mode, arrayRef);
-        });
-        row.appendChild(input);
-
-        var delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.className = 'btn-remove-photo';
-        delBtn.innerText = '✖';
-        delBtn.addEventListener('click', function() {
-          arrayRef.splice(index, 1);
-          saveDraftPhotos(mode, arrayRef);
-          renderPhotoList(containerId, arrayRef, mode);
-        });
-        row.appendChild(delBtn);
-
-        listEl.appendChild(row);
-      });
-    }
-
-    function copyToClipboard(elementId, successMessage) {
-      var textEl = document.getElementById(elementId);
-      textEl.select();
-      textEl.setSelectionRange(0, 99999);
-      if (navigator.clipboard && window.isSecureContext) {
-        navigator.clipboard.writeText(textEl.value).then(function() {
-          alert(successMessage);
-        });
-      } else {
-        document.execCommand('copy');
-        alert(successMessage);
-      }
     }
 
     function spOnAddressChange() {
-      var addr = document.getElementById('sp-address-select').value;
-      var modeContainer = document.getElementById('sp-action-mode-container');
+      var selectedAddr = document.getElementById('sp-address-select').value;
+      var container = document.getElementById('sp-action-mode-container');
       var uploadSec = document.getElementById('sp-upload-section');
-      var directViewBtn = document.getElementById('btn-mode-view-direct');
+      var viewLink = document.getElementById('btn-mode-view-direct');
 
-      if (!addr) {
-        modeContainer.style.display = 'none';
+      if (!selectedAddr) {
+        container.style.display = 'none';
         uploadSec.style.display = 'none';
         return;
       }
 
-      modeContainer.style.display = 'block';
+      container.style.display = 'block';
       uploadSec.style.display = 'none';
-      directViewBtn.innerText = '⏳ Loading Folder...';
-      directViewBtn.href = MASTER_SITE_PHOTOS_DRIVE_URL;
+      viewLink.href = MASTER_SITE_PHOTOS_DRIVE_URL;
 
-      fetch(withPin("endpoint=get_site_photos&address=" + encodeURIComponent(addr)))
+      fetch(withPin("endpoint=get_site_folder&address=" + encodeURIComponent(selectedAddr)))
         .then(function(res) { return res.json(); })
         .then(function(data) {
           if (data && data.error === "Unauthorized") {
@@ -5594,15 +5469,126 @@
             return;
           }
           if (data.status === "success" && data.folderUrl) {
-            directViewBtn.href = data.folderUrl;
-            directViewBtn.innerText = '📁 View This Address Media';
-          } else {
-            directViewBtn.innerText = '📁 View This Address Media';
+            viewLink.href = data.folderUrl;
           }
         })
         .catch(function() {
-          directViewBtn.innerText = '📁 View This Address Media';
+          viewLink.href = MASTER_SITE_PHOTOS_DRIVE_URL;
         });
+    }
+
+    function handlePhotoSelect(inputEl, mode) {
+      if (!inputEl.files || inputEl.files.length === 0) return;
+
+      var files = Array.from(inputEl.files);
+      var targetArr = (mode === 'wo') ? attachedPhotoFiles : spAttachedPhotoFiles;
+      var containerId = (mode === 'wo') ? 'wo-photo-list' : 'sp-photo-list';
+
+      var statusId = (mode === 'wo') ? 'wo-status' : 'sp-status';
+      var statusEl = document.getElementById(statusId);
+      if (statusEl) {
+        statusEl.className = 'status-box status-loading';
+        statusEl.style.display = 'block';
+        statusEl.innerText = 'Preparing ' + files.length + ' media item' + (files.length > 1 ? 's' : '') + ' & saving to device vault...';
+      }
+
+      var idx = 0;
+      function nextFile() {
+        if (idx >= files.length) {
+          inputEl.value = '';
+          saveDraftPhotos(mode, targetArr);
+          renderPhotoList(containerId, targetArr, mode);
+          if (statusEl) statusEl.style.display = 'none';
+          return;
+        }
+        compressMediaFile(files[idx])
+          .then(function(item) {
+            targetArr.push({
+              id: Date.now() + Math.random(),
+              name: item.name,
+              mimeType: item.mimeType,
+              base64: item.base64,
+              description: '',
+              previewSrc: item.previewSrc,
+              isVideo: !!item.isVideo,
+              sizeKB: item.sizeKB
+            });
+            idx++;
+            nextFile();
+          })
+          .catch(function(err) {
+            alert(err.message);
+            idx++;
+            nextFile();
+          });
+      }
+      nextFile();
+    }
+
+    function renderPhotoList(containerId, targetArr, mode) {
+      var listEl = document.getElementById(containerId);
+      listEl.innerHTML = '';
+
+      targetArr.forEach(function(item, idx) {
+        var row = document.createElement('div');
+        row.className = 'photo-item';
+
+        var thumbWrap = document.createElement('div');
+        thumbWrap.className = 'photo-thumb-wrap';
+
+        if (item.isVideo || (item.mimeType && item.mimeType.indexOf('video/') === 0)) {
+          var vidThumb = document.createElement('video');
+          vidThumb.className = 'photo-thumb';
+          vidThumb.src = item.previewSrc || ('data:' + item.mimeType + ';base64,' + item.base64);
+          vidThumb.muted = true;
+          vidThumb.playsInline = true;
+          vidThumb.setAttribute('playsinline', 'true');
+          vidThumb.preload = 'metadata';
+          thumbWrap.appendChild(vidThumb);
+        } else {
+          var img = document.createElement('img');
+          img.className = 'photo-thumb';
+          img.src = item.previewSrc || ('data:' + item.mimeType + ';base64,' + item.base64);
+          thumbWrap.appendChild(img);
+        }
+
+        var sizeTag = document.createElement('span');
+        var kb = item.sizeKB || Math.max(1, Math.round((item.base64.length * 0.75) / 1024));
+        if (item.isVideo || (item.mimeType && item.mimeType.indexOf('video/') === 0)) {
+          sizeTag.className = 'photo-size-tag video-tag';
+          sizeTag.innerText = '🎥 ' + (kb >= 1024 ? (kb / 1024).toFixed(1) + ' MB' : kb + ' KB');
+        } else {
+          sizeTag.className = 'photo-size-tag';
+          sizeTag.innerText = kb + ' KB';
+        }
+        thumbWrap.appendChild(sizeTag);
+
+        var descInput = document.createElement('input');
+        descInput.type = 'text';
+        descInput.className = 'form-control';
+        descInput.style.flex = '1';
+        descInput.placeholder = (item.isVideo ? 'Video #' : 'Photo #') + (idx + 1) + ' caption/note (optional)...';
+        descInput.value = item.description || '';
+        descInput.addEventListener('input', function() {
+          targetArr[idx].description = this.value;
+          saveDraftPhotos(mode, targetArr);
+        });
+
+        var delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn-remove-photo';
+        delBtn.innerText = '✖';
+        delBtn.addEventListener('click', function() {
+          targetArr.splice(idx, 1);
+          saveDraftPhotos(mode, targetArr);
+          renderPhotoList(containerId, targetArr, mode);
+        });
+
+        row.appendChild(thumbWrap);
+        row.appendChild(descInput);
+        row.appendChild(delBtn);
+        listEl.appendChild(row);
+      });
     }
 
     function handleWorkOrderSubmit(e) {
@@ -5610,109 +5596,107 @@
       var btn = document.getElementById('wo-btn');
       var status = document.getElementById('wo-status');
       var summaryBox = document.getElementById('wo-summary-box');
-      var smsActionBox = document.getElementById('wo-sms-action-box');
-      var smsLaunchBtn = document.getElementById('btn-wo-launch-sms');
-      var smsLaunchBtn2 = document.getElementById('btn-wo-launch-sms-2');
+      var smsBox = document.getElementById('wo-sms-action-box');
+      var launchSmsBtn = document.getElementById('btn-wo-launch-sms');
+      var launchSmsBtn2 = document.getElementById('btn-wo-launch-sms-2');
 
       var address = document.getElementById('wo-address-select').value;
       var completionDate = document.getElementById('wo-completion-date').value;
       var trade = document.getElementById('wo-trade-select').value;
       var supervisor = document.getElementById('wo-supervisor').value;
+      var special = document.getElementById('wo-special').value.trim();
       var deliveryMethod = document.getElementById('wo-delivery-method').value;
 
-      var itemInputs = document.querySelectorAll('#wo-items-container .wo-item-input');
-      var itemList = [];
-      itemInputs.forEach(function(inp) {
-        var v = inp.value.trim();
-        if (v) itemList.push(v);
-      });
-
-      var special = document.getElementById('wo-special').value.trim();
-
-      // 2nd Recipient Verification (Channel Radio First -> Master Registry Lookup)
-      var secondBox = document.getElementById('wo-second-recip-box');
-      var secondBoxVisible = secondBox && secondBox.style.display !== 'none' && secondBox.style.display !== '';
+      // 2nd Recipient Values (Radio Channel First + Master Registry Locked)
       var secondChannel = getSecondRecipientChannel();
-      var secondSel = document.getElementById('wo-second-contact-select');
-      var secondName = document.getElementById('wo-second-name').value.trim();
-      var secondEmail = document.getElementById('wo-second-email').value.trim();
-      var secondPhone = document.getElementById('wo-second-phone').value.trim();
+      var secondName = (document.getElementById('wo-second-name') ? document.getElementById('wo-second-name').value.trim() : '');
+      var secondEmail = (document.getElementById('wo-second-email') ? document.getElementById('wo-second-email').value.trim() : '');
+      var secondPhone = (document.getElementById('wo-second-phone') ? document.getElementById('wo-second-phone').value.trim() : '');
+      var secondBox = document.getElementById('wo-second-recip-box');
+      var isSecondOpen = secondBox && secondBox.style.display === 'block';
+      var secondWarnEl = document.getElementById('wo-second-inline-warn');
 
-      if (secondBoxVisible) {
-        var hasSelectedOrEnteredSecond = Boolean((secondSel && secondSel.value) || secondName || secondEmail || secondPhone);
-        if (hasSelectedOrEnteredSecond) {
-          if (secondChannel === 'email' && !secondEmail) {
-            var warnEl = document.getElementById('wo-second-inline-warn');
-            if (warnEl) {
-              warnEl.innerHTML = '⚠️ <strong>2nd Recipient Email Required:</strong> Column D email is blank for this contact. Please enter their email address or switch the radio bullet to Text (SMS).';
-              warnEl.style.display = 'block';
-            }
-            document.getElementById('wo-second-email').focus();
-            return;
-          }
-          if (secondChannel === 'sms' && !secondPhone) {
-            var warnElSms = document.getElementById('wo-second-inline-warn');
-            if (warnElSms) {
-              warnElSms.innerHTML = '⚠️ <strong>2nd Recipient Cell # Required:</strong> Column C phone is blank for this contact. Please enter their cell number or switch the radio bullet to Email.';
-              warnElSms.style.display = 'block';
-            }
-            document.getElementById('wo-second-phone').focus();
-            return;
-          }
+      if (isSecondOpen && secondChannel === 'email' && secondName && !secondEmail) {
+        if (secondWarnEl) {
+          secondWarnEl.innerHTML = '⚠️ Please enter an email address for <strong>' + escapeHtml(secondName) + '</strong> (or click "Remove 2nd").';
+          secondWarnEl.style.display = 'block';
         }
-      } else {
-        secondName = '';
-        secondEmail = '';
-        secondPhone = '';
-      }
-
-      if (!address || !trade || itemList.length === 0) {
-        alert("Please fill in Address, Trade Partner, and at least 1 work item.");
+        document.getElementById('wo-second-email').focus();
         return;
       }
 
-      btn.disabled = true;
-      btn.innerText = deliveryMethod === 'sms' ? 'Logging Work Order & Building Text...' : 'Sending Work Order & Uploading Media...';
-      status.className = 'status-box status-loading';
-      status.style.display = 'block';
-      status.innerText = 'Processing Work Order ' + currentWoNumber + '...';
-      summaryBox.style.display = 'none';
-      smsActionBox.style.display = 'none';
-      smsLaunchBtn.style.display = 'none';
-      smsLaunchBtn2.style.display = 'none';
+      if (isSecondOpen && secondChannel === 'sms' && secondName && !secondPhone) {
+        if (secondWarnEl) {
+          secondWarnEl.innerHTML = '⚠️ Please enter a cell phone number for <strong>' + escapeHtml(secondName) + '</strong> (or click "Remove 2nd").';
+          secondWarnEl.style.display = 'block';
+        }
+        document.getElementById('wo-second-phone').focus();
+        return;
+      }
+
+      if (secondChannel !== 'email') secondEmail = '';
+      if (secondChannel !== 'sms') secondPhone = '';
+
+      var itemInputs = document.querySelectorAll('#wo-items-container .wo-item-input');
+      var items = [];
+      itemInputs.forEach(function(inp) {
+        var val = inp.value.trim();
+        if (val) items.push(val);
+      });
+
+      if (items.length === 0) {
+        alert("Please enter at least one work item instruction.");
+        return;
+      }
 
       var ct = getCentralTimeInfo();
-      var woDate = ct.slashDate;
+      var dateKey = ct.dateKey;
       var timestamp = ct.timestamp;
+      var formattedItems = items.map(function(it, idx) { return (idx + 1) + ". " + it; }).join("\n");
 
-      var formattedItems = itemList.map(function(txt, i) { return (i + 1) + ". " + txt; }).join("\n");
+      btn.disabled = true;
+      btn.innerText = "Processing Work Order...";
+      status.className = "status-box status-loading";
+      status.style.display = "block";
+      status.innerText = attachedPhotoFiles.length > 0
+        ? "Uploading " + attachedPhotoFiles.length + " media attachment(s) & logging Work Order..."
+        : "Logging Work Order & generating links...";
+      summaryBox.style.display = "none";
+      smsBox.style.display = "none";
+      launchSmsBtn.style.display = "none";
+      launchSmsBtn2.style.display = "none";
 
-      var photosPayload = attachedPhotoFiles.map(function(p) {
-        return { name: p.name, mimeType: p.mimeType, base64: p.base64, description: p.description };
+      var localPhotosPayload = attachedPhotoFiles.map(function(p) {
+        return {
+          name: p.name,
+          mimeType: p.mimeType,
+          base64: p.base64,
+          description: p.description || ""
+        };
       });
 
       var payload = {
-        action: "submit_work_order",
+        action: "create_work_order",
         woNumber: currentWoNumber,
-        woDate: woDate,
+        dateKey: dateKey,
+        dailySeq: currentDailySeq,
         timestamp: timestamp,
         timeZone: PORTAL_TIMEZONE,
+        createdDateChicago: ct.isoDate,
         address: address,
         completionDate: completionDate,
         trade: trade,
-        supervisor: supervisor,
-        items: formattedItems,
-        specialInstructions: special,
-        deliveryMethod: deliveryMethod,
-        secondRecipientName: secondName,
         secondRecipientChannel: secondChannel,
-        secondRecipientEmail: (secondChannel === 'email') ? secondEmail : '',
-        secondRecipientPhone: (secondChannel === 'sms') ? secondPhone : '',
-        photos: photosPayload
+        secondRecipientName: secondName,
+        secondRecipientEmail: secondEmail,
+        secondRecipientPhone: secondPhone,
+        supervisor: supervisor,
+        items: items,
+        formattedItems: formattedItems,
+        special: special,
+        deliveryMethod: deliveryMethod,
+        photos: localPhotosPayload
       };
-
-      var submittedWoNum = currentWoNumber;
-      var submittedPhotosCount = photosPayload.length;
 
       fetch(withPin(""), {
         method: "POST",
@@ -5723,137 +5707,113 @@
       .then(function(res) { return res.json(); })
       .then(function(data) {
         btn.disabled = false;
-        btn.innerText = 'Generate & Send Work Order';
+        btn.innerText = "Generate & Send Work Order";
 
         if (data && data.error === "Unauthorized") {
           handleUnauthorized();
           return;
         }
 
-        if (data.status === "success" || data.result === "success") {
-          status.className = 'status-box status-success';
-          var statusText = data.message || ("Work Order " + submittedWoNum + " logged successfully.");
+        if (data.status === "success") {
+          var finalWo = data.woNumber || currentWoNumber;
+          var finalSeq = data.dailySeq || currentDailySeq;
 
-          if (secondChannel === 'email' && secondEmail) {
-            statusText += " Individual copy emailed to " + (secondName || secondEmail) + " (" + secondEmail + ").";
-          } else if (secondChannel === 'sms' && secondPhone) {
-            statusText += " Tap the 2nd blue button below to text " + (secondName || secondPhone) + " individually.";
-          }
+          localStorage.setItem('wo_last_seq_date', dateKey);
+          localStorage.setItem('wo_daily_seq', String(finalSeq));
 
-          if (data.calendarStatus === "logged") {
-            statusText += " Calendar event added for " + completionDate + ".";
-          } else if (completionDate && data.calendarStatus && data.calendarStatus !== "not_requested") {
-            statusText += " (Calendar note: " + data.calendarStatus + ")";
-          }
-          status.innerText = statusText;
-
-          var uploadedMedia = extractUploadedMediaList(data, photosPayload);
-          var rawCalendarUrl = buildGoogleCalendarAddUrl({
-            woNumber: submittedWoNum,
+          var uploadedMedia = extractUploadedMediaList(data, localPhotosPayload);
+          var rawCalUrl = buildGoogleCalendarAddUrl({
+            woNumber: finalWo,
             address: address,
             trade: trade,
             supervisor: supervisor,
             completionDate: completionDate,
-            fallbackIsoDate: ct.isoDate,
-            formattedItems: formattedItems,
-            special: special,
-            mediaLinksText: ''
+            fallbackIsoDate: ct.isoDate
           });
 
-          var shortenPromises = uploadedMedia.map(function(m) {
+          var mediaShortPromises = uploadedMedia.map(function(m) {
             return shortenUrlForSms(m.url).then(function(shortU) {
               return { name: m.name, url: shortU, description: m.description };
             });
           });
 
-          Promise.all([
-            Promise.all(shortenPromises),
-            shortenUrlForSms(rawCalendarUrl)
-          ]).then(function(resolved) {
-            var shortMediaList = resolved[0];
-            var shortCalUrl = resolved[1];
+          Promise.all([shortenUrlForSms(rawCalUrl), Promise.all(mediaShortPromises)]).then(function(shortResults) {
+            var calUrl = shortResults[0];
+            var shortMediaList = shortResults[1];
 
-            var mediaLinksSection = "";
+            var mediaLinksBlock = "";
             if (shortMediaList.length > 0) {
-              mediaLinksSection = "\n\nATTACHED PHOTOS / VIDEOS:\n" + shortMediaList.map(function(m, idx) {
+              mediaLinksBlock = "\n\nATTACHED MEDIA:\n" + shortMediaList.map(function(m, idx) {
                 var descPart = m.description ? (" (" + m.description + ")") : "";
                 return (idx + 1) + ". " + m.name + descPart + ": " + m.url;
               }).join("\n");
-            } else if (submittedPhotosCount > 0) {
-              mediaLinksSection = "\n\nATTACHED MEDIA (" + submittedPhotosCount + " file" + (submittedPhotosCount === 1 ? "" : "s") + "): Saved to Job Site Photos Folder in Drive";
             }
 
-            var calSection = "\n\nADD TO CALENDAR:\n" + shortCalUrl;
-
-            var summaryContent =
+            var smsBody =
               "BIDDISON HOMES | WORK ORDER\n" +
-              "WO #: " + submittedWoNum + "\n" +
-              "Date: " + woDate + "\n" +
+              "WO #: " + finalWo + "\n" +
               "Job Site: " + address + "\n" +
-              (completionDate ? "Target Completion Date: " + completionDate + "\n" : "") +
               "Trade Partner: " + trade + "\n" +
+              (completionDate ? "Target Completion Date: " + completionDate + "\n" : "") +
               "Supervisor: " + supervisor + "\n\n" +
               "WORK ITEMS:\n" + formattedItems + "\n\n" +
               "SPECIAL INSTRUCTIONS:\n" + special +
-              mediaLinksSection +
-              calSection;
+              mediaLinksBlock + "\n\n" +
+              "ADD TO CALENDAR:\n" + calUrl;
 
-            document.getElementById('wo-summary-text').value = summaryContent;
-            summaryBox.style.display = 'block';
+            status.className = "status-box status-success";
+            status.innerText = data.message;
 
-            var showSmsBox = false;
-            if (deliveryMethod === 'sms') {
-              var smsUri = buildUniversalSmsUri(data.tradePhone || '', summaryContent);
-              smsLaunchBtn.href = smsUri;
-              smsLaunchBtn.innerText = data.tradePhone
-                ? ("📲 Tap to Text " + trade + " (" + data.tradePhone + ")")
-                : ("📲 Tap to Open Messages & Text " + trade);
-              smsLaunchBtn.style.display = 'block';
-              showSmsBox = true;
+            var hasPrimarySms = (deliveryMethod === 'sms');
+            var hasSecondSms = (secondChannel === 'sms' && !!secondPhone);
+
+            if (hasPrimarySms || hasSecondSms) {
+              smsBox.style.display = "block";
+
+              if (hasPrimarySms) {
+                launchSmsBtn.href = buildUniversalSmsUri(data.tradePhone || "", smsBody);
+                launchSmsBtn.innerText = "📲 Tap to Open & Send Text Message to " + trade;
+                launchSmsBtn.style.display = "block";
+              } else {
+                launchSmsBtn.style.display = "none";
+              }
+
+              if (hasSecondSms) {
+                var secondLabel = secondName ? (secondName + " (" + secondPhone + ")") : secondPhone;
+                launchSmsBtn2.href = buildUniversalSmsUri(secondPhone, smsBody);
+                launchSmsBtn2.innerText = "📲 Tap to Text 2nd Recipient: " + secondLabel;
+                launchSmsBtn2.style.display = "block";
+              } else {
+                launchSmsBtn2.style.display = "none";
+              }
             }
 
-            if (secondChannel === 'sms' && secondPhone) {
-              var smsUri2 = buildUniversalSmsUri(secondPhone, summaryContent);
-              smsLaunchBtn2.href = smsUri2;
-              smsLaunchBtn2.innerText = "📲 Tap to Text 2nd Recipient: " + (secondName || "Contact") + " (" + secondPhone + ")";
-              smsLaunchBtn2.style.display = 'block';
-              showSmsBox = true;
-            }
+            document.getElementById('wo-summary-text').value = smsBody;
+            summaryBox.style.display = "block";
 
-            if (showSmsBox) {
-              smsActionBox.style.display = 'block';
-            }
+            attachedPhotoFiles = [];
+            saveDraftPhotos('wo', []);
+            document.getElementById('wo-photo-list').innerHTML = '';
+            document.getElementById('wo-completion-date').value = '';
+            clearSecondRecipientInputs();
+            resetWorkOrderItems();
+            refreshWorkOrderHeader();
           });
-
-          localStorage.setItem('wo_last_seq_date', ct.dateKey);
-          localStorage.setItem('wo_daily_seq', String(currentDailySeq));
-          refreshWorkOrderHeader();
-
-          resetWorkOrderItems();
-          document.getElementById('wo-completion-date').value = '';
-          clearSecondRecipientInputs();
-          attachedPhotoFiles = [];
-          saveDraftPhotos('wo', attachedPhotoFiles);
-          document.getElementById('wo-photo-list').innerHTML = '';
         } else {
-          status.className = 'status-box status-error';
-          status.innerText = "Error: " + (data.message || "Could not process Work Order.");
+          status.className = "status-box status-error";
+          status.innerText = "Error: " + (data.message || "Unable to complete request.");
         }
       })
-      .catch(function(err) {
+      .catch(function() {
         btn.disabled = false;
-        btn.innerText = 'Generate & Send Work Order';
-        console.error("Submission error:", err);
-
-        enqueueOfflineSubmission("wo", "Work Order " + submittedWoNum + " — " + address, payload).then(function() {
-          status.className = 'status-box status-warning';
-          status.innerText = '⚠️ Weak or offline signal. Work Order ' + submittedWoNum + ' and its ' + submittedPhotosCount + ' file(s) have been safely queued on this device. Tap "Sync Pending Uploads Now" at the top once signal returns.';
+        btn.innerText = "Generate & Send Work Order";
+        var queueLabel = "WO " + currentWoNumber + " - " + address + " (" + trade + ")";
+        enqueueOfflineSubmission("work_order", queueLabel, payload).then(function() {
+          status.className = "status-box status-warning";
+          status.innerText = "No signal—Work Order & " + attachedPhotoFiles.length + " media item(s) saved safely to Offline Queue above. Tap 'Sync Pending Uploads Now' when back online.";
           attachedPhotoFiles = [];
-          saveDraftPhotos('wo', attachedPhotoFiles);
+          saveDraftPhotos('wo', []);
           document.getElementById('wo-photo-list').innerHTML = '';
-        }).catch(function() {
-          status.className = 'status-box status-error';
-          status.innerText = "Submission failed due to network error. Your attached media has NOT been cleared—please tap Submit again when signal improves.";
         });
       });
     }
@@ -5865,37 +5825,36 @@
       var summaryBox = document.getElementById('sp-summary-box');
 
       var address = document.getElementById('sp-address-select').value;
-      if (!address) {
-        alert("Please select a Job Site Address.");
-        return;
-      }
-      if (spAttachedPhotoFiles.length === 0) {
-        alert("Please capture or select at least 1 photo or short video.");
-        return;
-      }
-
-      btn.disabled = true;
-      btn.innerText = 'Uploading Media (' + spAttachedPhotoFiles.length + ')...';
-      status.className = 'status-box status-loading';
-      status.style.display = 'block';
-      status.innerText = 'Uploading ' + spAttachedPhotoFiles.length + ' item(s) to ' + address + '...';
-      summaryBox.style.display = 'none';
+      if (!address) { alert("Please select a job site address."); return; }
+      if (spAttachedPhotoFiles.length === 0) { alert("Please capture or select at least one photo or video."); return; }
 
       var ct = getCentralTimeInfo();
       var timestamp = ct.timestamp;
-      var photosPayload = spAttachedPhotoFiles.map(function(p) {
-        return { name: p.name, mimeType: p.mimeType, base64: p.base64, description: p.description };
+
+      btn.disabled = true;
+      btn.innerText = "Uploading Media to Catalog...";
+      status.className = "status-box status-loading";
+      status.style.display = "block";
+      status.innerText = "Uploading " + spAttachedPhotoFiles.length + " media file(s) to Google Drive...";
+      summaryBox.style.display = "none";
+
+      var localPhotosPayload = spAttachedPhotoFiles.map(function(p) {
+        return {
+          name: p.name,
+          mimeType: p.mimeType,
+          base64: p.base64,
+          description: p.description || ""
+        };
       });
 
       var payload = {
         action: "upload_site_photos",
-        address: address,
         timestamp: timestamp,
         timeZone: PORTAL_TIMEZONE,
-        photos: photosPayload
+        uploadedDateChicago: ct.isoDate,
+        address: address,
+        photos: localPhotosPayload
       };
-
-      var countToUpload = photosPayload.length;
 
       fetch(withPin(""), {
         method: "POST",
@@ -5906,79 +5865,82 @@
       .then(function(res) { return res.json(); })
       .then(function(data) {
         btn.disabled = false;
-        btn.innerText = 'Upload Media to Job Catalog';
+        btn.innerText = "Upload Media to Job Catalog";
 
         if (data && data.error === "Unauthorized") {
           handleUnauthorized();
           return;
         }
 
-        if (data.status === "success" || data.result === "success") {
-          status.className = 'status-box status-success';
-          status.innerText = data.message || ("Uploaded " + countToUpload + " item(s) to " + address);
-
-          var uploadedMedia = extractUploadedMediaList(data, photosPayload);
-          var shortenPromises = uploadedMedia.map(function(m) {
+        if (data.status === "success") {
+          var uploadedMedia = extractUploadedMediaList(data, localPhotosPayload);
+          var mediaShortPromises = uploadedMedia.map(function(m) {
             return shortenUrlForSms(m.url).then(function(shortU) {
               return { name: m.name, url: shortU, description: m.description };
             });
           });
 
-          Promise.all([
-            Promise.all(shortenPromises),
-            data.folderUrl ? shortenUrlForSms(data.folderUrl) : Promise.resolve("")
-          ]).then(function(resolved) {
-            var shortMediaList = resolved[0];
-            var shortFolderUrl = resolved[1];
+          Promise.all(mediaShortPromises).then(function(shortMediaList) {
+            status.className = "status-box status-success";
+            status.innerText = data.message;
 
-            var mediaLinksSection = "";
-            if (shortMediaList.length > 0) {
-              mediaLinksSection = "\n\nUPLOADED MEDIA LINKS:\n" + shortMediaList.map(function(m, idx) {
-                var descPart = m.description ? (" (" + m.description + ")") : "";
-                return (idx + 1) + ". " + m.name + descPart + ": " + m.url;
-              }).join("\n");
+            var summaryLines = [
+              "BIDDISON HOMES | SITE MEDIA UPLOAD",
+              "Job Site: " + address,
+              "Uploaded: " + timestamp,
+              "Count: " + localPhotosPayload.length + " file(s)"
+            ];
+
+            if (data.folderUrl) {
+              summaryLines.push("Job Folder: " + data.folderUrl);
             }
 
-            var summaryContent =
-              "BIDDISON HOMES | JOB SITE MEDIA UPLOAD\n" +
-              "Date & Time: " + timestamp + "\n" +
-              "Job Site Address: " + address + "\n" +
-              "Files Uploaded: " + countToUpload + "\n" +
-              (shortFolderUrl ? "Drive Folder Link: " + shortFolderUrl + "\n" : "") +
-              mediaLinksSection;
+            if (shortMediaList.length > 0) {
+              summaryLines.push("");
+              summaryLines.push("UPLOADED FILE LINKS:");
+              shortMediaList.forEach(function(m, idx) {
+                var descPart = m.description ? (" (" + m.description + ")") : "";
+                summaryLines.push((idx + 1) + ". " + m.name + descPart + ": " + m.url);
+              });
+            }
 
-            document.getElementById('sp-summary-text').value = summaryContent;
-            summaryBox.style.display = 'block';
+            document.getElementById('sp-summary-text').value = summaryLines.join("\n");
+            summaryBox.style.display = "block";
+
+            spAttachedPhotoFiles = [];
+            saveDraftPhotos('sp', []);
+            document.getElementById('sp-photo-list').innerHTML = '';
+            spOnAddressChange();
           });
-
-          if (data.folderUrl) {
-            document.getElementById('btn-mode-view-direct').href = data.folderUrl;
-          }
-
-          spAttachedPhotoFiles = [];
-          saveDraftPhotos('sp', spAttachedPhotoFiles);
-          document.getElementById('sp-photo-list').innerHTML = '';
         } else {
-          status.className = 'status-box status-error';
-          status.innerText = "Error: " + (data.message || "Could not upload media.");
+          status.className = "status-box status-error";
+          status.innerText = "Error: " + (data.message || "Unable to upload media.");
         }
       })
-      .catch(function(err) {
+      .catch(function() {
         btn.disabled = false;
-        btn.innerText = 'Upload Media to Job Catalog';
-        console.error("Site photo error:", err);
-
-        enqueueOfflineSubmission("sp", "Site Media — " + address, payload).then(function() {
-          status.className = 'status-box status-warning';
-          status.innerText = '⚠️ Weak or offline signal. Your ' + countToUpload + ' item(s) for ' + address + ' are safely queued on this device. Tap "Sync Pending Uploads Now" at the top once signal returns.';
+        btn.innerText = "Upload Media to Job Catalog";
+        var queueLabel = "Site Media - " + address;
+        enqueueOfflineSubmission("site_photos", queueLabel, payload).then(function() {
+          status.className = "status-box status-warning";
+          status.innerText = "No signal—" + spAttachedPhotoFiles.length + " media file(s) saved safely to Offline Queue above. Tap 'Sync Pending Uploads Now' when back online.";
           spAttachedPhotoFiles = [];
-          saveDraftPhotos('sp', spAttachedPhotoFiles);
+          saveDraftPhotos('sp', []);
           document.getElementById('sp-photo-list').innerHTML = '';
-        }).catch(function() {
-          status.className = 'status-box status-error';
-          status.innerText = "Upload failed due to network error. Your media is still attached—please tap Upload again when signal improves.";
         });
       });
+    }
+
+    function copyToClipboard(elementId, successMessage) {
+      var el = document.getElementById(elementId);
+      el.select();
+      el.setSelectionRange(0, 99999);
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(el.value).then(function() { alert(successMessage); });
+      } else {
+        document.execCommand("copy");
+        alert(successMessage);
+      }
     }
   </script>
 </body>

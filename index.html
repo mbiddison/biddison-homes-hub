@@ -5864,29 +5864,6 @@
         });
     }
 
-      fetch(withPin("endpoint=get_reports_files&category=" + encodeURIComponent(category)))
-        .then(function(res) { return res.json(); })
-        .then(function(data) {
-          if (data && data.error === "Unauthorized") {
-            handleUnauthorized();
-            return;
-          }
-          if (data.status === "success") {
-            listEl.innerHTML = '';
-            if (data.items && data.items.length > 0) {
-              data.items.forEach(function(item) {
-                listEl.appendChild(createDriveItemCard(item, 'reports'));
-              });
-            } else {
-              listEl.innerHTML = '<div style="font-size:0.88rem; color:var(--text-muted);">No documents found in this folder yet.</div>';
-            }
-          }
-        })
-        .catch(function() {
-          listEl.innerHTML = '<div style="font-size:0.88rem; color:var(--danger-red);">Error loading documents from Drive.</div>';
-        });
-    }
-
     var spCurrentMediaList = [];
 
     function ensureSitePhotoGalleryDom() {
@@ -6041,7 +6018,7 @@
           viewBtn.innerText = "🖼️ View This Address Media";
         });
     }
-
+    
     function toggleGroup(id) {
       var el = document.getElementById(id);
       el.style.display = (el.style.display === 'none' || el.style.display === '') ? 'block' : 'none';

@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <title>BIDDISON Homes | Employee Hub</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- PIN SECURITY GATE -->
+  <div id="pin-overlay">
+    <div class="pin-card">
+      <h2>BIDDISON HOMES</h2>
+      <p>Employee Operations Hub &bull; Authorized Access Only</p>
+      <input type="password" id="pin-input" class="form-control" inputmode="numeric" maxlength="10" placeholder="Enter Company PIN" style="text-align:center; font-size:1.2rem; letter-spacing:4px;" onkeydown="if(event.key==='Enter') checkPin()">
+      <button type="button" class="btn-submit" style="margin-top:14px;" onclick="checkPin()">Unlock Employee Hub</button>
+      <div id="pin-error" class="pin-error">Incorrect PIN. Please try again.</div>
+    </div>
+  </div>
+
+  <!-- MODAL FOR DRIVE FILE EMAIL OR SMS TEXT -->
+  <div id="file-share-modal" class="modal-overlay" onclick="if(event.target===this) closeFileShareModal()">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span class="modal-title" id="share-modal-title">Share File</span>
+        <button type="button" class="btn-modal-close" onclick="closeFileShareModal()">&#10005;</button>
+      </div>
+      <div id="share-file-badge" style="font-size:0.82rem; font-weight:700; color:#1a2b4c; background:#f1f5f9; padding:8px 10px; border-radius:6px; border:1px solid #cbd5e1; margin-bottom:12px; word-break:break-all;"></div>
+      
+      <div class="form-group">
+        <label>Quick-Pick Recipient (Optional)</label>
+        <select id="share-recip-select" class="form-control" onchange="applyShareRecipient()">
+          <option value="">-- Select Team / Subcontractor / Vendor --</option>
+        </select>
+      </div>
+
+      <div id="share-email-fields">
+        <div class="form-group">
+          <label>Recipient Email Address(es)</label>
+          <input type="text" id="share-email-to" class="form-control" placeholder="name@example.com (comma separate multiple)">
+        </div>
+        <div class="form-group">
+          <label>Email Subject</label>
+          <input type="text" id="share-email-subj" class="form-control">
+        </div>
+      </div>
+
+      <div id="share-sms-fields" style="display:none;">
+        <div class="form-group">
+          <label>Recipient Cell Phone Number</label>
+          <input type="tel" id="share-sms-phone" class="form-control" placeholder="8305551234">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Message Note</label>
+        <textarea id="share-msg-body" class="form-control" rows="3" placeholder="Add a short message..."></textarea>
+      </div>
+
+      <button type="button" id="btn-execute-share" class="btn-submit" onclick="executeFileShare()">Send Now</button>
+      <div id="share-status-box" class="status-box" style="margin-top:10px;"></div>
+    </div>
+  </div>
+
+  <!-- FULL-SCREEN DOCUMENT / PDF PREVIEW MODAL -->
+  <div id="file-preview-modal" class="modal-overlay" onclick="if(event.target===this) closeFilePreviewModal()">
+    <div class="modal-card preview-modal-card">
+      <div class="modal-header">
+        <span class="modal-title" id="preview-modal-title">Document Preview</span>
+        <div style="display:flex; gap:6px; align-items:center; flex-shrink:0;">
+          <a id="preview-open-tab-link" href="#" target="_blank" rel="noopener" class="btn-file-act btn-file-open">Open Full Tab &#8599;</a>
+          <button type="button" class="btn-modal-close" onclick="closeFilePreviewModal()">&#10005;</button>
+        </div>
+      </div>
+      <div style="flex:1; background:#f1f5f9; border-radius:6px; overflow:hidden; border:1px solid #cbd5e1; position:relative;">
+        <iframe id="preview-iframe" src="about:blank" style="width:100%; height:100%; border:none;"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIVE IN-BROWSER VIDEO RECORDER MODAL -->
+  <div id="video-recorder-modal" class="modal-overlay">
+    <div class="modal-card" style="max-width:480px;">
+      <div class="modal-header">
+        <span class="modal-title">&#127909; Record Job Site Video</span>
+        <button type="button" class="btn-modal-close" onclick="closeVideoRecorderModal()">&#10005;</button>
+      </div>
+      <div style="font-size:0.78rem; color:#475569; margin-bottom:8px;">
+        Records compressed job-site walkthrough video directly inside the app (up to 45 seconds) so it attaches reliably without crashing mobile memory.
+      </div>
+      <div class="video-rec-viewport">
+        <div class="rec-timer-pill">
+          <span id="rec-dot" class="rec-dot"></span>
+          <span id="rec-timer-text">00:00 / 00:45</span>
+        </div>
+        <video id="video-rec-preview" autoplay playsinline muted></video>
+      </div>
+      <div id="video-rec-status" style="font-size:0.78rem; font-weight:600; color:#1a2b4c; margin-top:8px; text-align:center;">
+        Initializing camera...
+      </div>
+      <div style="display:flex; gap:8px; margin-top:12px;">
+        <button type="button" id="btn-switch-cam" class="btn-secondary" style="flex:1; padding:11px 8px;" onclick="switchVideoCamera()">&#128260; Flip Camera</button>
+        <button type="button" id="btn-start-stop-rec" class="btn-submit" style="flex:2; margin-top:0; background-color:#c0392b;" onclick="toggleVideoRecording()">&#9679; Start Recording</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCHEDULE MILESTONE DEPENDENCY OVERRIDE MODAL -->
+  <div id="sched-override-modal" class="modal-overlay" onclick="if(event.target===this) closeSchedOverrideModal()">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span class="modal-title">&#9888;&#65039; Prerequisite Warning</span>
+        <button type="button" class="btn-modal-close" onclick="closeSchedOverrideModal()">&#10005;</button>
+      </div>
+      <div id="sched-override-target" style="font-size:0.9rem; font-weight:700; color:#1a2b4c; margin-bottom:6px;"></div>
+      <div style="font-size:0.8rem; color:#64748b; margin-bottom:8px;">
+        The following prerequisite milestone(s) are not marked complete yet:
+      </div>
+      <div id="sched-override-missing-list" style="background:#fffbeb; border:1px solid #f59e0b; border-radius:6px; padding:8px 10px; font-size:0.8rem; color:#92400e; margin-bottom:12px; max-height:140px; overflow-y:auto;"></div>
+      <div class="form-group" style="margin-bottom:10px;">
+        <label>Override Reason / Field Note (Required to Bypass)</label>
+        <input type="text" id="sched-override-reason" class="form-control" placeholder="e.g., Completed early per Mark / Inspector approved">
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn-secondary" style="flex:1; padding:11px;" onclick="closeSchedOverrideModal()">Cancel</button>
+        <button type="button" class="btn-submit" style="flex:2; margin-top:0; background-color:#d97706;" onclick="confirmSchedOverride()">Override &amp; Mark Complete</button>
+      </div>
+    </div>
+  </div>
+
+  <header>
+    <div class="brand-bar">
+      <div>
+        <div class="brand-title">BIDDISON HOMES</div>
+        <div class="brand-subtitle">Field &amp; Office Operations Hub</div>
+      </div>
+      <div class="brand-actions">
+        <span id="hub-version-badge" class="header-version-badge">v4.1</span>
+        <button type="button" class="btn-lock-hub" onclick="lockHub()">Lock</button>
+      </div>
+    </div>
+    <nav class="tab-bar">
+      <button type="button" class="tab-btn active" onclick="switchTab('wo', this)">Work Orders</button>
+      <button type="button" class="tab-btn" onclick="switchTab('sched', this)">Scheduling</button>
+      <button type="button" class="tab-btn" onclick="switchTab('logs', this)">Field Logs</button>
+      <button type="button" class="tab-btn" onclick="switchTab('docs', this)">Job Files</button>
+      <button type="button" class="tab-btn" onclick="switchTab('hr', this)">HR &amp; Time Off</button>
+    </nav>
+  </header>
+
+  <main class="container" id="main-app-container">
+
+    <!-- OFFLINE QUEUE STATUS & SYNC BANNER -->
+    <div id="offline-queue-banner" class="offline-queue-banner">
+      <div class="offline-queue-header">
+        <div>
+          <div class="offline-queue-title">&#128246; Offline Queue: <span id="offline-queue-count">0</span> Pending Item(s) Saved on Device</div>
+          <div class="offline-queue-sub" id="offline-net-status">Your work orders &amp; logs are safely stored locally and will upload when signal returns.</div>
+        </div>
+        <button type="button" id="btn-sync-queue" class="btn-sync-now" onclick="syncOfflineQueue()">Sync Now &#8635;</button>
+      </div>
+      <div id="offline-queue-list" class="offline-queue-list"></div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- TAB 1: WORK ORDERS                                                -->
+    <!-- ================================================================= -->
+    <div id="tab-wo" class="tab-panel active">
+      <div class="card">
+        <div class="card-header-flex">
+          <h2 class="card-title">Dispatch Work Order</h2>
+          <span class="wo-badge" id="wo-number-display">WO-LOADING...</span>
+        </div>
+
+        <form id="wo-form" onsubmit="handleWorkOrderSubmit(event)">
+          <div class="form-group">
+            <label>1. Project / Job Site <span style="color:#c0392b;">*</span></label>
+            <div class="lookup-mode-tabs">
+              <button type="button" class="btn-lookup-mode active" id="btn-mode-address" onclick="setJobLookupMode('address')">By Address</button>
+              <button type="button" class="btn-lookup-mode" id="btn-mode-jobnum" onclick="setJobLookupMode('jobnum')">By Job #</button>
+              <button type="button" class="btn-lookup-mode" id="btn-mode-name" onclick="setJobLookupMode('name')">By Client Name</button>
+            </div>
+            <div class="search-filter-row">
+              <input type="text" id="wo-project-search" class="search-filter-input" placeholder="Search street address..." oninput="renderJobDropdown()">
+              <button type="button" class="btn-clear-search" onclick="clearJobSearch()">Clear</button>
+            </div>
+            <select id="wo-project" class="form-control" required onchange="onJobSelected()">
+              <option value="">Loading active projects...</option>
+            </select>
+            <div class="filter-count-hint" id="wo-project-count-hint"></div>
+          </div>
+
+          <div class="form-group">
+            <label>2. Trade Partner / Recipient <span style="color:#c0392b;">*</span></label>
+            <div class="category-toggle-group">
+              <button type="button" class="btn-toggle-cat active" id="btn-cat-sub" onclick="setTradeCategory('Subcontractor')">Subcontractors</button>
+              <button type="button" class="btn-toggle-cat" id="btn-cat-vend" onclick="setTradeCategory('Vendor')">Vendors</button>
+              <button type="button" class="btn-toggle-cat" id="btn-cat-team" onclick="setTradeCategory('Team')">Internal Team</button>
+            </div>
+
+            <div class="search-filter-row">
+              <input type="text" id="wo-trade-search" class="search-filter-input" placeholder="Type name, trade, or company..." oninput="renderTradeDropdown()">
+              <button type="button" class="btn-clear-search" onclick="clearTradeSearch()">Clear</button>
+            </div>
+
+            <select id="wo-trade" class="form-control" required onchange="onTradeSelected()">
+              <option value="">Loading directory...</option>
+            </select>
+            <div class="filter-count-hint" id="wo-trade-count-hint"></div>
+
+            <!-- PRIMARY TRADE MISSING CONTACT INLINE WARNING & ENTRY -->
+            <div id="primary-contact-warn-box" class="primary-contact-warn-box">
+              <div class="primary-contact-warn-title" id="primary-contact-warn-title">&#9888;&#65039; Missing Contact Info on File</div>
+              <div class="primary-contact-warn-sub" id="primary-contact-warn-sub">Enter the missing contact detail below so it sends properly and saves to the Master Registry:</div>
+              <div class="primary-contact-grid">
+                <div id="primary-cell-wrap">
+                  <label style="font-size:0.76rem; margin-bottom:4px;">Cell Phone Number <span style="color:#c0392b;">*</span></label>
+                  <input type="tel" id="primary-missing-cell" class="form-control" placeholder="(830) 555-1234" oninput="onPrimaryMissingInput('cell')" onblur="formatAndValidatePrimaryInput('cell')">
+                  <div class="format-hint-text">10-digit US cell: (830) 555-1234</div>
+                  <div id="primary-cell-error" class="inline-validation-error"></div>
+                </div>
+                <div id="primary-email-wrap">
+                  <label style="font-size:0.76rem; margin-bottom:4px;">Email Address <span style="color:#c0392b;">*</span></label>
+                  <input type="email" id="primary-missing-email" class="form-control" placeholder="name@company.com" oninput="onPrimaryMissingInput('email')" onblur="formatAndValidatePrimaryInput('email')">
+                  <div class="format-hint-text">Standard email: name@company.com</div>
+                  <div id="primary-email-error" class="inline-validation-error"></div>
+                </div>
+              </div>
+              <div style="margin-top:9px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <button type="button" id="btn-save-primary-registry" class="btn-save-registry" onclick="savePrimaryMissingToRegistry()">&#128190; Save to Master Registry Now</button>
+                <span style="font-size:0.72rem; color:#92400e;">Also auto-saves when Work Order is submitted</span>
+              </div>
+              <div id="primary-registry-save-msg" class="inline-save-success"></div>
+            </div>
+
+            <div class="control-btn-group" style="margin-top:10px;">
+              <button type="button" class="btn-secondary" id="btn-toggle-second-recip" onclick="toggleSecondRecipient()">+ Add 2nd Recipient (Optional)</button>
+            </div>
+
+            <!-- OPTIONAL 2ND RECIPIENT SECTION (RADIO BUTTONS + SEARCHABLE DIRECTORY + MANUAL OVERRIDE) -->
+            <div id="second-recip-box" class="second-recip-box">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <span style="font-size:0.84rem; font-weight:700; color:#1a2b4c;">Optional 2nd Recipient</span>
+                <button type="button" style="background:none; border:none; color:#c0392b; font-size:0.78rem; font-weight:700; cursor:pointer;" onclick="clearAndHideSecondRecipient()">Remove &#10005;</button>
+              </div>
+
+              <label style="font-size:0.78rem; color:#475569; margin-bottom:5px;">2nd Recipient Delivery Method:</label>
+              <div class="second-channel-radio-row">
+                <label class="second-radio-pill active" id="lbl-second-radio-sms">
+                  <input type="radio" name="second-delivery-channel" id="radio-second-sms" value="sms" checked onchange="setSecondRecipientChannel('sms')">
+                  <span>&#128172; Text Message (SMS)</span>
+                </label>
+                <label class="second-radio-pill" id="lbl-second-radio-email">
+                  <input type="radio" name="second-delivery-channel" id="radio-second-email" value="email" onchange="setSecondRecipientChannel('email')">
+                  <span>&#9993;&#65039; Email Copy</span>
+                </label>
+              </div>
+
+              <label style="font-size:0.78rem; color:#475569; margin-bottom:5px;">Pick from Master Registry (Team, Subs, Vendors) OR Type Manually Below:</label>
+              <div class="search-filter-row" style="margin-bottom:6px;">
+                <input type="text" id="wo-second-trade-search" class="search-filter-input" placeholder="Search all Team, Subs &amp; Vendors..." oninput="renderSecondTradeDropdown()">
+                <button type="button" class="btn-clear-search" onclick="clearSecondTradeSearch()">Clear</button>
+              </div>
+              <select id="wo-second-trade" class="form-control" onchange="onSecondTradeSelected()">
+                <option value="">-- Manual Entry / None Selected --</option>
+              </select>
+
+              <div id="second-locked-badge" class="second-locked-badge"></div>
+              <div id="second-inline-warn" class="second-inline-warn"></div>
+
+              <div class="second-recip-grid">
+                <div>
+                  <label style="font-size:0.76rem; margin-bottom:4px;">2nd Recipient Name</label>
+                  <input type="text" id="wo-second-name" class="form-control" placeholder="e.g., James Johnson" oninput="onSecondManualFieldInput()">
+                </div>
+                <div id="second-phone-field-wrap">
+                  <label style="font-size:0.76rem; margin-bottom:4px;">2nd Recipient Cell Phone <span style="color:#c0392b;">*</span></label>
+                  <input type="tel" id="wo-second-phone" class="form-control" placeholder="(830) 555-1234" oninput="onSecondManualFieldInput()" onblur="formatAndValidateSecondInput('cell')">
+                  <div class="format-hint-text">Format: (830) 555-1234</div>
+                  <div id="second-phone-error" class="inline-validation-error"></div>
+                </div>
+                <div id="second-email-field-wrap" style="display:none;">
+                  <label style="font-size:0.76rem; margin-bottom:4px;">2nd Recipient Email <span style="color:#c0392b;">*</span></label>
+                  <input type="email" id="wo-second-email" class="form-control" placeholder="name@example.com" oninput="onSecondManualFieldInput()" onblur="formatAndValidateSecondInput('email')">
+                  <div class="format-hint-text">Format: name@example.com</div>
+                  <div id="second-email-error" class="inline-validation-error"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>3. Target Schedule Date &amp; Time</label>
+            <div style="display:flex; gap:8px;">
+              <input type="date" id="wo-date" class="form-control" style="flex:1.2;">
+              <input type="time" id="wo-time" class="form-control" value="08:00" style="flex:1;">
+            </div>
+            <div style="margin-top:8px; display:flex; align-items:center; gap:8px;">
+              <input type="checkbox" id="wo-calendar-sync" checked style="width:18px; height:18px; accent-color:#1a2b4c;">
+              <label for="wo-calendar-sync" style="margin:0; font-size:0.84rem; color:#1a2b4c; font-weight:700;">Add to BIDDISON Homes Master Google Calendar</label>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>4. Scope of Work / Tasks <span style="color:#c0392b;">*</span></label>
+            <div id="wo-items-container">
+              <div class="wo-item-row">
+                <input type="text" class="form-control wo-item-input" placeholder="1. Describe task or material needed..." required>
+              </div>
+            </div>
+            <div class="control-btn-group">
+              <button type="button" class="btn-secondary" onclick="addWoLineItem()">+ Add Line Item</button>
+              <button type="button" class="btn-secondary" id="btn-voice-wo" onclick="startDictation()">&#127908; Voice Dictate</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>5. Job Site Photos &amp; Videos (Optional)</label>
+            <div class="media-btn-row">
+              <button type="button" class="btn-photo" onclick="triggerMediaPicker('wo-camera-input')">&#128247; Take Photo</button>
+              <button type="button" class="btn-video-rec" onclick="openVideoRecorderModal('wo')">&#127909; Record Video</button>
+              <button type="button" class="btn-photo" onclick="triggerMediaPicker('wo-gallery-input')">&#128444; Gallery / Upload</button>
+            </div>
+            <div class="photo-vault-note">Photos compress automatically (&le;250 KB) and short videos record smoothly in-app without crashing mobile memory.</div>
+            <input type="file" id="wo-camera-input" class="hidden-file-input" accept="image/*" capture="environment" onchange="handleMediaUpload(event, 'wo')">
+            <input type="file" id="wo-gallery-input" class="hidden-file-input" accept="image/*,video/*" multiple onchange="handleMediaUpload(event, 'wo')">
+            <div id="wo-photo-list" class="photo-list"></div>
+          </div>
+
+          <div class="form-group">
+            <label>6. Primary Recipient Delivery Channel (Select One or Both)</label>
+            <div class="action-mode-group">
+              <button type="button" class="btn-action-mode btn-delivery-toggle active" id="btn-mode-sms" onclick="toggleDeliveryChannel('sms')">&#10003; Text Message (SMS)</button>
+              <button type="button" class="btn-action-mode btn-delivery-toggle" id="btn-mode-email" onclick="toggleDeliveryChannel('email')">&#9993;&#65039; Email Work Order</button>
+            </div>
+          </div>
+
+          <button type="submit" id="wo-submit-btn" class="btn-submit">Save &amp; Prepare Work Order</button>
+        </form>
+
+        <div id="wo-status" class="status-box"></div>
+
+        <div id="wo-sms-launch-area" style="display:none; margin-top:12px;">
+          <div id="wo-sms-buttons-container" class="sms-buttons-grid"></div>
+        </div>
+
+        <div id="wo-summary-box" class="summary-box">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong style="font-size:0.9rem; color:var(--primary-navy);">Work Order Dispatch Summary</strong>
+            <button type="button" class="btn-secondary" onclick="copySummary()">Copy Text</button>
+          </div>
+          <textarea id="wo-summary-text" readonly></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- TAB 2: SCHEDULING (CRITICAL PATH CHECKLIST & FLOWCHART)           -->
+    <!-- ================================================================= -->
+    <div id="tab-sched" class="tab-panel">
+      <div class="card">
+        <div class="card-header-flex">
+          <h2 class="card-title">Master Build Schedule</h2>
+          <span id="sched-sync-badge" class="sched-sync-badge">Ready</span>
+        </div>
+
+        <div class="form-group" style="margin-bottom:10px;">
+          <label>Select Project / Job Site</label>
+          <select id="sched-project-select" class="form-control" onchange="onSchedProjectChanged()">
+            <option value="">Loading active projects...</option>
+          </select>
+        </div>
+
+        <div class="sched-view-bar">
+          <button type="button" class="btn-sched-view active" id="btn-sched-view-list" onclick="setSchedView('list')">&#9745;&#65039; Checklist View</button>
+          <button type="button" class="btn-sched-view" id="btn-sched-view-chart" onclick="setSchedView('chart')">&#128202; Flowchart View</button>
+        </div>
+
+        <!-- COLLAPSIBLE PROGRESS & FILTER DRAWER -->
+        <div class="sched-progress-drawer">
+          <div class="sched-progress-summary" onclick="toggleSchedDrawer()">
+            <div style="font-size:0.84rem; font-weight:700; color:#1a2b4c; white-space:nowrap;">
+              <span id="sched-prog-text">0 / 70 Done (0%)</span>
+            </div>
+            <div class="sched-bar-track">
+              <div id="sched-bar-fill" class="sched-bar-fill"></div>
+            </div>
+            <span id="sched-drawer-chevron" style="font-size:0.8rem; font-weight:700; color:#2980b9; white-space:nowrap;">Filters &#9660;</span>
+          </div>
+          <div id="sched-drawer-body" class="sched-drawer-body">
+            <div style="display:flex; gap:8px; align-items:center;">
+              <input type="text" id="sched-search-input" class="search-filter-input" placeholder="Search milestone # or task name..." oninput="renderSchedChecklist()">
+              <button type="button" class="btn-clear-search" onclick="clearSchedFilters()">Reset</button>
+            </div>
+            <div class="sched-filter-chips">
+              <button type="button" class="btn-sched-chip active" id="chip-sched-all" onclick="setSchedFilter('all')">All (70)</button>
+              <button type="button" class="btn-sched-chip" id="chip-sched-ready" onclick="setSchedFilter('ready')">Ready Next</button>
+              <button type="button" class="btn-sched-chip" id="chip-sched-remaining" onclick="setSchedFilter('remaining')">Remaining</button>
+              <button type="button" class="btn-sched-chip" id="chip-sched-completed" onclick="setSchedFilter('completed')">Completed</button>
+              <button type="button" class="btn-sched-chip" id="chip-sched-inspections" onclick="setSchedFilter('inspections')">Inspections</button>
+              <button type="button" class="btn-sched-chip" id="chip-sched-overrides" onclick="setSchedFilter('overrides')">Overrides</button>
+            </div>
+            <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+              <button type="button" class="btn-secondary" onclick="expandAllSchedStages(true)">Expand All Stages</button>
+              <button type="button" class="btn-secondary" onclick="expandAllSchedStages(false)">Collapse All</button>
+              <button type="button" class="btn-secondary" onclick="loadProjectSchedule(true)">&#8635; Refresh from Cloud</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- PANEL A: CHECKLIST VIEW -->
+        <div id="sched-checklist-panel">
+          <div id="sched-stages-container"></div>
+        </div>
+
+        <!-- PANEL B: INTERACTIVE FLOWCHART VIEW -->
+        <div id="sched-flowchart-panel" style="display:none;">
+          <div class="fc-toolbar">
+            <div class="fc-stage-jumps" id="fc-stage-jumps"></div>
+            <div class="fc-zoom-group">
+              <button type="button" class="btn-fc-jump" onclick="zoomFlowchart(-0.15)">&#8722;</button>
+              <span id="fc-zoom-label" style="font-size:0.74rem; font-weight:700; min-width:38px; text-align:center;">100%</span>
+              <button type="button" class="btn-fc-jump" onclick="zoomFlowchart(0.15)">+</button>
+              <button type="button" class="btn-fc-jump" onclick="resetFlowchartZoom()">Fit</button>
+            </div>
+          </div>
+          <div class="fc-viewport" id="fc-viewport">
+            <div id="fc-svg-holder"></div>
+            <div id="fc-floating-bar" class="fc-floating-bar">
+              <div class="fc-floating-title" id="fc-floating-title">Milestone</div>
+              <div class="fc-floating-btns">
+                <button type="button" class="btn-fc-act" style="background:#27ae60; color:#fff;" id="btn-fc-toggle" onclick="toggleSelectedFlowchartNode()">Toggle Done</button>
+                <button type="button" class="btn-fc-act" style="background:#2980b9; color:#fff;" onclick="dispatchSelectedFlowchartNode()">Dispatch WO</button>
+                <button type="button" class="btn-fc-act" style="background:#475569; color:#fff;" onclick="closeFlowchartSelection()">&#10005;</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- TAB 3: FIELD LOGS                                                 -->
+    <!-- ================================================================= -->
+    <div id="tab-logs" class="tab-panel">
+      <div class="card">
+        <div class="card-header-flex">
+          <h2 class="card-title">Daily Field Log &amp; Site Inspection</h2>
+        </div>
+
+        <form id="log-form" onsubmit="handleFieldLogSubmit(event)">
+          <div class="form-group">
+            <label>1. Project / Job Site <span style="color:#c0392b;">*</span></label>
+            <select id="log-project" class="form-control" required>
+              <option value="">Loading active projects...</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>2. Inspection Date &amp; Weather</label>
+            <div style="display:flex; gap:8px;">
+              <input type="date" id="log-date" class="form-control" style="flex:1;" required>
+              <select id="log-weather" class="form-control" style="flex:1;">
+                <option value="Clear / Sunny">Clear / Sunny</option>
+                <option value="Partly Cloudy">Partly Cloudy</option>
+                <option value="Overcast">Overcast</option>
+                <option value="Rain / Muddy">Rain / Muddy</option>
+                <option value="Extreme Heat">Extreme Heat</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>3. Trades &amp; Crew Active on Site</label>
+            <input type="text" id="log-trades" class="form-control" placeholder="e.g., Framing crew (4), Electrician rough-in...">
+          </div>
+
+          <div class="form-group">
+            <label>4. Site Progress, Deliveries &amp; Issues <span style="color:#c0392b;">*</span></label>
+            <textarea id="log-notes" class="form-control" rows="4" placeholder="Record daily progress, inspections passed, or delays..." required></textarea>
+          </div>
+
+          <div class="form-group">
+            <label>5. Job Site Progress Photos &amp; Videos</label>
+            <div class="media-btn-row">
+              <button type="button" class="btn-photo" onclick="triggerMediaPicker('log-camera-input')">&#128247; Take Photo</button>
+              <button type="button" class="btn-video-rec" onclick="openVideoRecorderModal('log')">&#127909; Record Video</button>
+              <button type="button" class="btn-photo" onclick="triggerMediaPicker('log-gallery-input')">&#128444; Gallery / Upload</button>
+            </div>
+            <input type="file" id="log-camera-input" class="hidden-file-input" accept="image/*" capture="environment" onchange="handleMediaUpload(event, 'log')">
+            <input type="file" id="log-gallery-input" class="hidden-file-input" accept="image/*,video/*" multiple onchange="handleMediaUpload(event, 'log')">
+            <div id="log-photo-list" class="photo-list"></div>
+          </div>
+
+          <button type="submit" id="log-submit-btn" class="btn-submit">Save Daily Field Log &amp; Media</button>
+        </form>
+
+        <div id="log-status" class="status-box"></div>
+      </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- TAB 4: JOB FILES & PLANS                                          -->
+    <!-- ================================================================= -->
+    <div id="tab-docs" class="tab-panel">
+      <div class="card">
+        <div class="card-header-flex">
+          <h2 class="card-title">Job Site Plans &amp; Specifications</h2>
+          <button type="button" class="btn-secondary" onclick="loadProjectFiles()">&#8635; Refresh</button>
+        </div>
+
+        <div class="form-group">
+          <label>Select Project Folder</label>
+          <select id="docs-project" class="form-control" onchange="loadProjectFiles()">
+            <option value="">Loading active projects...</option>
+          </select>
+        </div>
+
+        <div id="drive-nav-bar" class="drive-nav-bar" style="display:none;">
+          <div class="drive-breadcrumb" id="drive-breadcrumb">Root</div>
+          <div style="display:flex; gap:6px;">
+            <button type="button" id="btn-drive-back" class="btn-secondary" style="display:none;" onclick="navigateDriveBack()">&#8592; Up One Folder</button>
+            <a id="drive-open-folder-link" href="#" target="_blank" rel="noopener" class="btn-file-act btn-file-open">Open Folder &#8599;</a>
+          </div>
+        </div>
+
+        <div id="drive-files-container" class="drive-file-list">
+          <p style="font-size:0.85rem; color:var(--text-muted);">Choose a project above to view blueprints, selections, and specs.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- TAB 5: HR & TIME OFF (LIVE VACATION TRACKER + REQUEST FORM)       -->
+    <!-- ================================================================= -->
+    <div id="tab-hr" class="tab-panel">
+      <!-- LIVE VACATION TRACKER SUMMARY CARD -->
+      <div class="card">
+        <div class="card-header-flex">
+          <h2 class="card-title">2026 Employee Vacation &amp; Holiday Tracker</h2>
+          <button type="button" class="btn-secondary" onclick="loadVacationTrackerData(true)">&#8635; Refresh Balances</button>
+        </div>
+
+        <!-- COMPANY PAID HOLIDAYS BANNER -->
+        <div class="company-holidays-box">
+          <div class="company-holidays-title">&#127970; BIDDISON Homes Paid Company Holidays (6 Days / Year)</div>
+          <div class="company-holidays-note">Company holidays are paid automatically and do <strong>not</strong> deduct from your personal vacation balance.</div>
+          <div id="company-holidays-grid" class="holiday-pill-grid"></div>
+        </div>
+
+        <!-- LIVE VACATION BALANCE TABLE -->
+        <div class="vac-table-wrap">
+          <table class="vac-table">
+            <thead>
+              <tr>
+                <th>Employee</th>
+                <th style="text-align:center;">Annual Allowance</th>
+                <th style="text-align:center;">Used / Scheduled</th>
+                <th style="text-align:center;">Remaining Balance</th>
+              </tr>
+            </thead>
+            <tbody id="vac-summary-tbody">
+              <tr>
+                <td colspan="4" style="text-align:center; color:#64748b; padding:16px;">Loading live 2026 vacation balances...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="vac-footnote">* Note: Unused vacation days do not roll over into the following year.</div>
+
+        <!-- ITEMIZED 2026 CALENDAR TIME-OFF ENTRIES -->
+        <div id="vac-entries-wrapper" style="margin-top:14px; display:none;">
+          <div style="font-size:0.84rem; font-weight:700; color:#1a2b4c; margin-bottom:6px;">2026 Calendar Vacation &amp; Time-Off Entries</div>
+          <div id="vac-entries-list" class="drive-file-list"></div>
+        </div>
+      </div>
+
+      <!-- SUBMIT TIME OFF REQUEST CARD -->
+      <div class="card">
+        <div class="card-header-flex">
+          <h2 class="card-title">Submit Time Off / Vacation Request</h2>
+        </div>
+
+        <form id="hr-form" onsubmit="handleHrSubmit(event)">
+          <div class="form-group">
+            <label>1. Employee Name <span style="color:#c0392b;">*</span></label>
+            <select id="hr-employee" class="form-control" required>
+              <option value="Mark Biddison">Mark Biddison</option>
+              <option value="James Johnson">James Johnson</option>
+              <option value="Maribeth Biddison">Maribeth Biddison</option>
+              <option value="Santiago">Santiago</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>2. Request Type <span style="color:#c0392b;">*</span></label>
+            <select id="hr-type" class="form-control" required>
+              <option value="Paid Vacation">Paid Vacation</option>
+              <option value="Sick / Medical">Sick / Medical Leave</option>
+              <option value="Personal / Unpaid">Personal / Unpaid Time Off</option>
+              <option value="Half-Day Leave">Half-Day Leave</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>3. Date Range <span style="color:#c0392b;">*</span></label>
+            <div style="display:flex; gap:8px;">
+              <div style="flex:1;">
+                <span style="font-size:0.75rem; color:#64748b;">Start Date</span>
+                <input type="date" id="hr-start" class="form-control" required onchange="calculateRequestedWorkdays()">
+              </div>
+              <div style="flex:1;">
+                <span style="font-size:0.75rem; color:#64748b;">End Date</span>
+                <input type="date" id="hr-end" class="form-control" required onchange="calculateRequestedWorkdays()">
+              </div>
+            </div>
+            <div id="hr-days-calc-hint" style="font-size:0.78rem; font-weight:700; color:#1a2b4c; margin-top:6px;"></div>
+          </div>
+
+          <div class="form-group">
+            <label>4. Coverage Plan / Notes</label>
+            <textarea id="hr-notes" class="form-control" rows="3" placeholder="Who is covering active job sites while you are out?"></textarea>
+          </div>
+
+          <button type="submit" id="hr-submit-btn" class="btn-submit">Submit Time Off Request</button>
+        </form>
+
+        <div id="hr-status" class="status-box"></div>
+      </div>
+    </div>
+
+  </main>
+
+  <script src="schedule-data.js"></script>
+  <script src="schedule.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

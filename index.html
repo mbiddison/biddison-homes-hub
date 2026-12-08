@@ -5813,7 +5813,7 @@
         });
     }
 
-    function navigateBackRepFolder() {
+   function navigateBackRepFolder() {
       if (repFolderStack.length === 0) return;
       repFolderStack.pop();
       if (repFolderStack.length === 0) {
@@ -5837,7 +5837,32 @@
       document.getElementById('rep-drive-panel').style.display = 'block';
 
       var listEl = document.getElementById('rep-file-list');
-      listEl.innerHTML = '<div style="font-size:0.88rem; color:var(--text-muted);">Loading files from Google Drive...</div>';
+      listEl.innerHTML = '<div style="font-size:0.88rem; color:var(--text-muted);">Loading files...</div>';
+
+      fetch(withPin("endpoint=get_reports_files&category=" + encodeURIComponent(category)))
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+          if (data && data.error === "Unauthorized") {
+            handleUnauthorized();
+            return;
+          }
+          if (data.status === "success") {
+            listEl.innerHTML = '';
+            if (data.items && data.items.length > 0) {
+              data.items.forEach(function(item) {
+                listEl.appendChild(createDriveItemCard(item, 'reports'));
+              });
+            } else {
+              listEl.innerHTML = '<div style="font-size:0.88rem; color:var(--text-muted);">No documents found in this folder yet.</div>';
+            }
+          } else {
+            listEl.innerHTML = '<div style="font-size:0.88rem; color:var(--danger-red);">' + escapeHtml((data && data.message) || 'Unable to load documents.') + '</div>';
+          }
+        })
+        .catch(function() {
+          listEl.innerHTML = '<div style="font-size:0.88rem; color:var(--danger-red);">Error loading documents.</div>';
+        });
+    }
 
       fetch(withPin("endpoint=get_reports_files&category=" + encodeURIComponent(category)))
         .then(function(res) { return res.json(); })
@@ -5862,22 +5887,141 @@
         });
     }
 
+    var spCurrentMediaList = [];
+
+    function ensureSitePhotoGalleryDom() {
+      var modeContainer = document.getElementById('sp-action-mode-container');
+      var viewBtn = document.getElementById('btn-mode-view-direct');
+      if (viewBtn && viewBtn.tagName === 'A') {
+        var btnEl = document.createElement('button');
+        btnEl.type = 'button';
+        btnEl.id = 'btn-mode-view-direct';
+        btnEl.className = viewBtn.className;
+        btnEl.innerText = '🖼️ View This Address Media';
+        viewBtn.parentNode.replaceChild(btnEl, viewBtn);
+      }
+
+      if (modeContainer && !document.getElementById('sp-media-gallery-panel')) {
+        var panel = document.createElement('div');
+        panel.id = 'sp-media-gallery-panel';
+        panel.style.cssText = 'display:none; margin-top:16px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:14px;';
+        panel.innerHTML =
+          '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px; flex-wrap:wrap;">' +
+            '<div id="sp-media-gallery-title" style="font-weight:700; color:#1a2b4c; font-size:0.95rem;">Address Photos & Videos</div>' +
+            '<button type="button" id="sp-media-gallery-close" style="background:#e2e8f0; color:#1e293b; border:none; border-radius:6px; padding:5px 10px; font-weight:600; cursor:pointer; font-size:0.82rem;">✕ Hide</button>' +
+          '</div>' +
+          '<div id="sp-media-gallery-grid" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:10px;"></div>';
+        modeContainer.parentNode.insertBefore(panel, modeContainer.nextSibling);
+
+        document.getElementById('sp-media-gallery-close').addEventListener('click', function() {
+          panel.style.display = 'none';
+        });
+      }
+
+      if (!document.getElementById('sp-lightbox-modal')) {
+        var modal = document.createElement('div');
+        modal.id = 'sp-lightbox-modal';
+        modal.style.cssText = 'display:none; position:fixed; inset:0; background:rgba(15,23,42,0.92); z-index:9999; flex-direction:column; align-items:center; justify-content:center; padding:16px;';
+        modal.innerHTML =
+          '<div style="width:100%; max-width:900px; display:flex; justify-content:space-between; align-items:center; color:#ffffff; margin-bottom:10px;">' +
+            '<div id="sp-lightbox-caption" style="font-size:0.92rem; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></div>' +
+            '<button type="button" id="sp-lightbox-close" style="background:#334155; color:#ffffff; border:none; border-radius:8px; padding:8px 14px; font-weight:700; cursor:pointer;">✕ Close</button>' +
+          '</div>' +
+          '<div id="sp-lightbox-stage" style="width:100%; max-width:900px; max-height:80vh; display:flex; align-items:center; justify-content:center; overflow:auto;"></div>';
+        document.body.appendChild(modal);
+
+        document.getElementById('sp-lightbox-close').addEventListener('click', function() {
+          modal.style.display = 'none';
+          document.getElementById('sp-lightbox-stage').innerHTML = '';
+        });
+        modal.addEventListener('click', function(ev) {
+          if (ev.target === modal) {
+            modal.style.display = 'none';
+            document.getElementById('sp-lightbox-stage').innerHTML = '';
+          }
+        });
+      }
+
+      var triggerBtn = document.getElementById('btn-mode-view-direct');
+      if (triggerBtn && !triggerBtn.dataset.boundGallery) {
+        triggerBtn.dataset.boundGallery = '1';
+        triggerBtn.addEventListener('click', function(ev) {
+          ev.preventDefault();
+          var galleryPanel = document.getElementById('sp-media-gallery-panel');
+          if (!galleryPanel) return;
+          if (galleryPanel.style.display === 'block') {
+            galleryPanel.style.display = 'none';
+          } else {
+            renderSitePhotoGallery(document.getElementById('sp-address-select').value, spCurrentMediaList);
+            galleryPanel.style.display = 'block';
+          }
+        });
+      }
+    }
+
+    function openSitePhotoLightbox(item) {
+      ensureSitePhotoGalleryDom();
+      var modal = document.getElementById('sp-lightbox-modal');
+      var stage = document.getElementById('sp-lightbox-stage');
+      var capEl = document.getElementById('sp-lightbox-caption');
+      capEl.innerText = item.name + (item.description ? (' — ' + item.description) : '');
+      if (item.isVideo && item.previewUrl) {
+        stage.innerHTML = '<iframe src="' + escapeHtml(item.previewUrl) + '" style="width:100%; height:70vh; border:none; border-radius:8px; background:#000;" allow="autoplay"></iframe>';
+      } else {
+        stage.innerHTML = '<img src="' + escapeHtml(item.fullUrl || item.thumbUrl) + '" alt="' + escapeHtml(item.name) + '" style="max-width:100%; max-height:78vh; border-radius:8px; object-fit:contain; box-shadow:0 10px 30px rgba(0,0,0,0.5);">';
+      }
+      modal.style.display = 'flex';
+    }
+
+    function renderSitePhotoGallery(addr, mediaList) {
+      ensureSitePhotoGalleryDom();
+      var titleEl = document.getElementById('sp-media-gallery-title');
+      var gridEl = document.getElementById('sp-media-gallery-grid');
+      titleEl.innerText = (addr || 'Site') + ' — Photos & Videos (' + (mediaList ? mediaList.length : 0) + ')';
+      gridEl.innerHTML = '';
+
+      if (!mediaList || mediaList.length === 0) {
+        gridEl.innerHTML = '<div style="grid-column:1/-1; color:#64748b; font-size:0.88rem; padding:12px 4px;">No photos or videos uploaded for this address yet. Use "Add Photos / Video" above to upload.</div>';
+        return;
+      }
+
+      mediaList.forEach(function(item) {
+        var card = document.createElement('div');
+        card.style.cssText = 'background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; padding:6px; cursor:pointer; display:flex; flex-direction:column; gap:6px;';
+        var thumbHtml = item.isVideo
+          ? '<div style="height:105px; background:#1e293b; color:#ffffff; border-radius:6px; display:flex; align-items:center; justify-content:center; font-size:1.5rem;">🎥</div>'
+          : '<img src="' + escapeHtml(item.thumbUrl) + '" alt="' + escapeHtml(item.name) + '" loading="lazy" style="width:100%; height:105px; object-fit:cover; border-radius:6px; background:#e2e8f0;">';
+        card.innerHTML =
+          thumbHtml +
+          '<div style="font-size:0.75rem; font-weight:600; color:#334155; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + escapeHtml(item.name) + '</div>';
+        card.addEventListener('click', function() {
+          openSitePhotoLightbox(item);
+        });
+        gridEl.appendChild(card);
+      });
+    }
+
     function spOnAddressChange() {
+      ensureSitePhotoGalleryDom();
       var addr = document.getElementById('sp-address-select').value;
       var modeContainer = document.getElementById('sp-action-mode-container');
       var uploadSection = document.getElementById('sp-upload-section');
+      var galleryPanel = document.getElementById('sp-media-gallery-panel');
       var viewBtn = document.getElementById('btn-mode-view-direct');
 
       if (!addr) {
         modeContainer.style.display = 'none';
         uploadSection.style.display = 'none';
+        if (galleryPanel) galleryPanel.style.display = 'none';
+        spCurrentMediaList = [];
         return;
       }
 
       modeContainer.style.display = 'block';
       uploadSection.style.display = 'none';
-      viewBtn.href = MASTER_SITE_PHOTOS_DRIVE_URL;
-      viewBtn.innerText = "⏳ Finding Folder...";
+      if (galleryPanel) galleryPanel.style.display = 'none';
+      spCurrentMediaList = [];
+      viewBtn.innerText = "⏳ Loading Media...";
 
       fetch(withPin("endpoint=get_address_photo_folder&address=" + encodeURIComponent(addr)))
         .then(function(res) { return res.json(); })
@@ -5886,15 +6030,15 @@
             handleUnauthorized();
             return;
           }
-          if (data.status === "success" && data.folderUrl) {
-            viewBtn.href = data.folderUrl;
-            viewBtn.innerText = "📁 View " + addr + " Media";
+          if (data && data.status === "success") {
+            spCurrentMediaList = Array.isArray(data.media) ? data.media : [];
+            viewBtn.innerText = "🖼️ View " + addr + " Media (" + spCurrentMediaList.length + ")";
           } else {
-            viewBtn.innerText = "📁 View This Address Media";
+            viewBtn.innerText = "🖼️ View This Address Media";
           }
         })
         .catch(function() {
-          viewBtn.innerText = "📁 View This Address Media";
+          viewBtn.innerText = "🖼️ View This Address Media";
         });
     }
 
@@ -6368,16 +6512,17 @@
             fallbackIsoDate: ctInfo.isoDate
           });
 
+         var backendCalUrl = (data.calendarUrl || data.shortCalendarUrl || "").toString().trim();
           var urlPromises = uploadedMedia.map(function(m) {
             return shortenUrlForSms(m.url).then(function(shortU) {
               return { name: m.name, url: shortU, description: m.description };
             });
           });
-          var calPromise = shortenUrlForSms(rawCalUrl);
+          var calPromise = backendCalUrl ? Promise.resolve(backendCalUrl) : shortenUrlForSms(rawCalUrl);
 
           Promise.all([Promise.all(urlPromises), calPromise]).then(function(resolvedAll) {
             var shortMediaList = resolvedAll[0];
-            var shortCalUrl = resolvedAll[1];
+            var shortCalUrl = resolvedAll[1] || backendCalUrl || rawCalUrl;
 
             // Trade-facing Work Order text excludes internal Job #
             var summaryLines = [

@@ -13,7 +13,7 @@
     <div class="pin-card">
       <h2>BIDDISON HOMES</h2>
       <p>Employee Operations Hub &bull; Authorized Access Only</p>
-      <input type="password" id="pin-input" class="form-control" inputmode="numeric" maxlength="10" placeholder="Enter Company PIN" style="text-align:center; font-size:1.2rem; letter-spacing:4px;" onkeydown="if(event.key==='Enter') checkPin()">
+      <input type="password" id="pin-input" class="form-control" inputmode="text" maxlength="20" autocapitalize="words" autocomplete="off" placeholder="Enter Company PIN" style="text-align:center; font-size:1.1rem; letter-spacing:2px;" onkeydown="if(event.key==='Enter') checkPin()"><input type="password" id="pin-input" class="form-control" inputmode="numeric" maxlength="10" placeholder="Enter Company PIN" style="text-align:center; font-size:1.2rem; letter-spacing:4px;" onkeydown="if(event.key==='Enter') checkPin()">
       <button type="button" class="btn-submit" style="margin-top:14px;" onclick="checkPin()">Unlock Employee Hub</button>
       <div id="pin-error" class="pin-error">Incorrect PIN. Please try again.</div>
     </div>

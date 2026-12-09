@@ -2166,7 +2166,7 @@
 
         <!-- SUB-PANEL A: EMPLOYEE VACATION & TIME-OFF TRACKER (DEFAULT OPEN) -->
         <div id="rep-vacation-panel">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
             <div style="display:flex; align-items:center; gap:8px;">
               <label for="vacay-year-select" style="font-size:0.85rem; font-weight:700; color:var(--primary-navy);">Calendar Year:</label>
               <select id="vacay-year-select" class="form-control" style="width:auto; padding:6px 12px; font-weight:700;">
@@ -2176,6 +2176,10 @@
               </select>
             </div>
             <button type="button" id="btn-vacay-refresh" class="btn-secondary">🔄 Refresh Calendar</button>
+          </div>
+
+          <div style="background-color:#fffbeb; border:1px solid #f59e0b; border-left:4px solid #d97706; border-radius:6px; padding:10px 12px; margin-bottom:14px; font-size:0.83rem; font-weight:700; color:#92400e;">
+            Note: Unused vacation days do not carry forward to the next calendar year.
           </div>
 
           <div id="company-holidays-container"></div>
@@ -3493,9 +3497,28 @@
 
     function extractUploadedMediaList(data, localPhotosPayload) {
       var list = [];
-      if (data && Array.isArray(data.uploadedPhotos) && data.uploadedPhotos.length > 0) {
+      if (data && Array.isArray(data.mediaItems) && data.mediaItems.length > 0) {
+        data.mediaItems.forEach(function(m, i) {
+          var urlStr = (m.shortUrl || m.url || '').toString().trim();
+          var nameStr = m.name || ((localPhotosPayload[i] && localPhotosPayload[i].name) || ('Media ' + (i + 1)));
+          var descStr = m.description || ((localPhotosPayload[i] && localPhotosPayload[i].description) || '');
+          if (urlStr) {
+            list.push({ name: nameStr, url: urlStr, description: descStr });
+          }
+        });
+      } else if (data && Array.isArray(data.shortPhotoUrls) && data.shortPhotoUrls.length > 0) {
+        data.shortPhotoUrls.forEach(function(u, i) {
+          if (u) {
+            list.push({
+              name: (localPhotosPayload[i] && localPhotosPayload[i].name) || ('Media ' + (i + 1)),
+              url: u,
+              description: (localPhotosPayload[i] && localPhotosPayload[i].description) || ''
+            });
+          }
+        });
+      } else if (data && Array.isArray(data.uploadedPhotos) && data.uploadedPhotos.length > 0) {
         data.uploadedPhotos.forEach(function(up, i) {
-          var urlStr = (typeof up === 'string') ? up : (up.url || up.fileUrl || up.webViewLink || '');
+          var urlStr = (typeof up === 'string') ? up : (up.shortUrl || up.url || up.fileUrl || up.webViewLink || '');
           var nameStr = (typeof up === 'object' && up.name) ? up.name : ((localPhotosPayload[i] && localPhotosPayload[i].name) || ('Media ' + (i + 1)));
           var descStr = (typeof up === 'object' && up.description) ? up.description : ((localPhotosPayload[i] && localPhotosPayload[i].description) || '');
           if (urlStr) {
@@ -3514,7 +3537,7 @@
         });
       } else if (data && Array.isArray(data.mediaLinks) && data.mediaLinks.length > 0) {
         data.mediaLinks.forEach(function(m, i) {
-          var urlStr = (typeof m === 'string') ? m : (m.url || m.link || '');
+          var urlStr = (typeof m === 'string') ? m : (m.shortUrl || m.url || m.link || '');
           if (urlStr) {
             list.push({
               name: (typeof m === 'object' && m.name) ? m.name : ((localPhotosPayload[i] && localPhotosPayload[i].name) || ('Media ' + (i + 1))),
@@ -6489,8 +6512,12 @@
             fallbackIsoDate: ctInfo.isoDate
           });
 
-         var backendCalUrl = (data.calendarUrl || data.shortCalendarUrl || "").toString().trim();
+          var backendCalUrl = (data.calendarUrl || data.shortCalendarUrl || "").toString().trim();
           var urlPromises = uploadedMedia.map(function(m) {
+            var alreadyShort = (m.url.indexOf("is.gd/") !== -1 || m.url.indexOf("tinyurl.com/") !== -1);
+            if (alreadyShort) {
+              return Promise.resolve({ name: m.name, url: m.url, description: m.description });
+            }
             return shortenUrlForSms(m.url).then(function(shortU) {
               return { name: m.name, url: shortU, description: m.description };
             });
@@ -6536,27 +6563,37 @@
 
             var hasPrimarySms = (deliveryMethod === "sms");
             var hasSecondSms = (secondChannel === "sms" && !!secondPhone);
+            var autoLaunchUri = "";
 
             if (hasPrimarySms) {
               var recipientPhone = data.tradePhone || primaryAddedPhone || "";
-              smsLaunchBtn.href = buildUniversalSmsUri(recipientPhone, fullText);
+              var primarySmsUri = buildUniversalSmsUri(recipientPhone, fullText);
+              smsLaunchBtn.href = primarySmsUri;
               smsLaunchBtn.innerText = recipientPhone
                 ? "📲 Tap to Text " + trade + " (" + recipientPhone + ")"
                 : "📲 Tap to Open Messages & Send Work Order";
               smsLaunchBtn.style.display = "block";
+              autoLaunchUri = primarySmsUri;
             }
 
             if (hasSecondSms) {
               var secondLabel = secondName ? (secondName + " (" + secondPhone + ")") : secondPhone;
-              smsLaunchBtn2.href = buildUniversalSmsUri(secondPhone, fullText);
+              var secondSmsUri = buildUniversalSmsUri(secondPhone, fullText);
+              smsLaunchBtn2.href = secondSmsUri;
               smsLaunchBtn2.innerText = "📲 Tap to Text 2nd Recipient: " + secondLabel;
               smsLaunchBtn2.style.display = "block";
+              if (!autoLaunchUri) autoLaunchUri = secondSmsUri;
             }
 
             if (hasPrimarySms || hasSecondSms) {
               smsActionBox.style.display = "block";
               statusEl.className = "status-box status-success";
-              statusEl.innerText = data.message || ("Work Order " + finalWoNumber + " saved! Tap the green button below to send via Text.");
+              statusEl.innerText = data.message || ("Work Order " + finalWoNumber + " saved! Opening Messages (or tap the green button below).");
+              if (autoLaunchUri) {
+                setTimeout(function() {
+                  window.location.href = autoLaunchUri;
+                }, 250);
+              }
             } else {
               statusEl.className = "status-box status-success";
               statusEl.innerText = data.message || ("Work Order " + finalWoNumber + " generated, saved to Drive, and emailed!");

@@ -4003,27 +4003,55 @@
 
     var activePreviewBlobUrl = null;
 
-    function openInAppFilePreview(item) {
+    function isMobileOrTabletDevice() {
+      return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    }
+
+    function openFileNativeOrModal(item, autoPrint) {
       if (!item || item.type !== "file") return;
 
-      document.getElementById('preview-modal-filename').innerText = '⏳ Loading ' + item.name + '...';
-      document.getElementById('btn-preview-open-external').href = getViewOnlyFileUrl(item);
+      var isMobile = isMobileOrTabletDevice();
+      var mobileWin = null;
 
-      var iframe = document.getElementById('file-preview-iframe');
-      if (activePreviewBlobUrl) {
-        URL.revokeObjectURL(activePreviewBlobUrl);
-        activePreviewBlobUrl = null;
+      // On iPad, iPhone, and Android, open a full-screen native tab immediately on tap
+      // so the device's built-in PDF/image viewer handles scrolling, pinch-zoom, and AirPrint/Print
+      if (isMobile) {
+        mobileWin = window.open('', '_blank');
+        if (mobileWin) {
+          mobileWin.document.write(
+            '<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">' +
+            '<title>Loading ' + escapeHtml(item.name) + '...</title></head>' +
+            '<body style="margin:0;display:flex;align-items:center;justify-content:center;height:100vh;' +
+            'font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#0f172a;color:#fff;text-align:center;padding:20px;">' +
+            '<div><div style="font-size:1.25rem;font-weight:700;margin-bottom:8px;">⏳ Loading ' + escapeHtml(item.name) + '...</div>' +
+            '<div style="font-size:0.9rem;color:#cbd5e1;">Fetching file from BIDDISON Homes Portal</div></div></body></html>'
+          );
+          mobileWin.document.close();
+        }
+      } else {
+        document.getElementById('preview-modal-filename').innerText =
+          (autoPrint ? '🖨️ Print Preview: ' : '📄 ') + item.name;
+        document.getElementById('btn-preview-open-external').href = getViewOnlyFileUrl(item);
+        var iframe = document.getElementById('file-preview-iframe');
+        if (activePreviewBlobUrl) {
+          URL.revokeObjectURL(activePreviewBlobUrl);
+          activePreviewBlobUrl = null;
+        }
+        iframe.src = 'about:blank';
+        document.getElementById('file-preview-modal').style.display = 'flex';
       }
-      iframe.src = 'about:blank';
-      document.getElementById('file-preview-modal').style.display = 'flex';
 
       fetch(withPin("endpoint=get_file_content&fileId=" + encodeURIComponent(item.id)))
         .then(function(res) { return res.json(); })
         .then(function(data) {
           if (data && data.error === "Unauthorized") {
+            if (mobileWin) mobileWin.close();
+            document.getElementById('file-preview-modal').style.display = 'none';
             handleUnauthorized();
             return;
           }
+
           if (data && data.status === "success" && data.base64) {
             var byteChars = atob(data.base64);
             var byteNumbers = new Array(byteChars.length);
@@ -4031,38 +4059,59 @@
               byteNumbers[i] = byteChars.charCodeAt(i);
             }
             var byteArray = new Uint8Array(byteNumbers);
-            var blob = new Blob([byteArray], { type: data.mimeType || 'application/pdf' });
-            activePreviewBlobUrl = URL.createObjectURL(blob);
+            var mime = data.mimeType || 'application/pdf';
+            var blob = new Blob([byteArray], { type: mime });
+            var blobUrl = URL.createObjectURL(blob);
 
-            document.getElementById('preview-modal-filename').innerText = '📄 ' + (data.name || item.name);
-            document.getElementById('btn-preview-open-external').href = activePreviewBlobUrl;
-            iframe.src = activePreviewBlobUrl;
+            if (isMobile && mobileWin) {
+              mobileWin.location.href = blobUrl;
+              if (autoPrint) {
+                setTimeout(function() {
+                  try { mobileWin.print(); } catch (e) {}
+                }, 900);
+              }
+            } else {
+              activePreviewBlobUrl = blobUrl;
+              var iframe = document.getElementById('file-preview-iframe');
+              document.getElementById('preview-modal-filename').innerText =
+                (autoPrint ? '🖨️ Print Preview: ' : '📄 ') + (data.name || item.name);
+              document.getElementById('btn-preview-open-external').href = blobUrl;
+              if (autoPrint) {
+                iframe.onload = function() {
+                  try {
+                    iframe.contentWindow.focus();
+                    iframe.contentWindow.print();
+                  } catch (err) {}
+                  iframe.onload = null;
+                };
+              }
+              iframe.src = blobUrl;
+            }
           } else {
-            document.getElementById('preview-modal-filename').innerText = '📄 ' + item.name;
-            iframe.src = getPrintableFileUrl(item);
+            var fallbackUrl = getPrintableFileUrl(item);
+            if (isMobile && mobileWin) {
+              mobileWin.location.href = fallbackUrl;
+            } else {
+              document.getElementById('file-preview-iframe').src = fallbackUrl;
+            }
           }
         })
         .catch(function() {
-          document.getElementById('preview-modal-filename').innerText = '📄 ' + item.name;
-          iframe.src = getPrintableFileUrl(item);
+          var fallbackUrl = getPrintableFileUrl(item);
+          if (isMobile && mobileWin) {
+            mobileWin.location.href = fallbackUrl;
+          } else {
+            document.getElementById('file-preview-iframe').src = fallbackUrl;
+          }
         });
     }
 
+    function openInAppFilePreview(item) {
+      openFileNativeOrModal(item, false);
+    }
+
     function openPrintFileView(item) {
-      if (!item || item.type !== "file") return;
-      var previewUrl = getPrintableFileUrl(item);
-      document.getElementById('preview-modal-filename').innerText = '🖨️ Print Preview: ' + item.name;
-      document.getElementById('btn-preview-open-external').href = getViewOnlyFileUrl(item);
-      var iframe = document.getElementById('file-preview-iframe');
-      iframe.onload = function() {
-        try {
-          iframe.contentWindow.focus();
-          iframe.contentWindow.print();
-        } catch (err) {}
-        iframe.onload = null;
-      };
-      iframe.src = previewUrl;
-      document.getElementById('file-preview-modal').style.display = 'flex';
+      openFileNativeOrModal(item, true);
     }
 
     function initFileShareModals() {

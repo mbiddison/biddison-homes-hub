@@ -4001,14 +4001,51 @@
       return "https://drive.google.com/file/d/" + encodeURIComponent(item.id) + "/preview";
     }
 
+    var activePreviewBlobUrl = null;
+
     function openInAppFilePreview(item) {
       if (!item || item.type !== "file") return;
-      var previewUrl = getPrintableFileUrl(item);
-      document.getElementById('preview-modal-filename').innerText = '📄 ' + item.name;
+
+      document.getElementById('preview-modal-filename').innerText = '⏳ Loading ' + item.name + '...';
       document.getElementById('btn-preview-open-external').href = getViewOnlyFileUrl(item);
+
       var iframe = document.getElementById('file-preview-iframe');
-      iframe.src = previewUrl;
+      if (activePreviewBlobUrl) {
+        URL.revokeObjectURL(activePreviewBlobUrl);
+        activePreviewBlobUrl = null;
+      }
+      iframe.src = 'about:blank';
       document.getElementById('file-preview-modal').style.display = 'flex';
+
+      fetch(withPin("endpoint=get_file_content&fileId=" + encodeURIComponent(item.id)))
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+          if (data && data.error === "Unauthorized") {
+            handleUnauthorized();
+            return;
+          }
+          if (data && data.status === "success" && data.base64) {
+            var byteChars = atob(data.base64);
+            var byteNumbers = new Array(byteChars.length);
+            for (var i = 0; i < byteChars.length; i++) {
+              byteNumbers[i] = byteChars.charCodeAt(i);
+            }
+            var byteArray = new Uint8Array(byteNumbers);
+            var blob = new Blob([byteArray], { type: data.mimeType || 'application/pdf' });
+            activePreviewBlobUrl = URL.createObjectURL(blob);
+
+            document.getElementById('preview-modal-filename').innerText = '📄 ' + (data.name || item.name);
+            document.getElementById('btn-preview-open-external').href = activePreviewBlobUrl;
+            iframe.src = activePreviewBlobUrl;
+          } else {
+            document.getElementById('preview-modal-filename').innerText = '📄 ' + item.name;
+            iframe.src = getPrintableFileUrl(item);
+          }
+        })
+        .catch(function() {
+          document.getElementById('preview-modal-filename').innerText = '📄 ' + item.name;
+          iframe.src = getPrintableFileUrl(item);
+        });
     }
 
     function openPrintFileView(item) {

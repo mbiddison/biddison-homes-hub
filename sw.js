@@ -1,20 +1,18 @@
-const CACHE_NAME = 'biddison-portal-v6';
+const CACHE_NAME = 'biddison-portal-v7';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  'logo.png',
-  ];
+  './logo.png'
+];
 
-// Cache core portal files on install
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).catch(() => {})
   );
   self.skipWaiting();
 });
 
-// Clean up old cache versions
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
@@ -26,7 +24,6 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Network-first: always pull live updates/Apps Script data; fallback to cache offline
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 

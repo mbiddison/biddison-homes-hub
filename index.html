@@ -6905,13 +6905,14 @@
           saveDraftPhotos('wo', []);
           document.getElementById('wo-photo-list').innerHTML = '';
         });
-      })
-      .catch(function(prepErr) {
-        submitBtn.disabled = false;
-        submitBtn.innerText = "Generate & Send Work Order";
-        alert(prepErr && prepErr.message ? prepErr.message : "Unable to prepare media files for upload.");
       });
-    }
+    })
+    .catch(function(prepErr) {
+      submitBtn.disabled = false;
+      submitBtn.innerText = "Generate & Send Work Order";
+      alert(prepErr && prepErr.message ? prepErr.message : "Unable to prepare media files for upload.");
+    });
+  }
   </script>
 <script>
   if ('serviceWorker' in navigator) {

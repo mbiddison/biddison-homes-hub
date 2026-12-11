@@ -6304,112 +6304,164 @@
         "Please verify all work items above have been completed and job site has been cleaned and contact " + firstName + " with any questions.";
     }
 
-   function prepareSingleMobileItem(file) {
+   function encodeMediaItemForSubmit(item) {
+      if (item.base64) {
+        return Promise.resolve({
+          name: item.name,
+          mimeType: item.mimeType,
+          base64: item.base64,
+          description: item.description || ''
+        });
+      }
+      var file = item.rawFile;
+      if (!file) {
+        return Promise.reject(new Error('Missing file reference for "' + (item.name || 'media') + '".'));
+      }
+
       return new Promise(function(resolve, reject) {
-        var safeName = file.name || ('Field_Media_' + Date.now() + '.jpg');
-        var resolvedMime = inferMimeFromFilename(safeName, file.type) || 'image/jpeg';
-        var isVid = resolvedMime.indexOf('video/') === 0;
-
-        if (isVid) {
-          var sizeMB = file.size / (1024 * 1024);
-          if (sizeMB > VIDEO_MAX_UPLOAD_MB) {
-            return reject(new Error('"' + safeName + '" is ' + sizeMB.toFixed(1) + ' MB. Please record a shorter clip under ' + VIDEO_MAX_UPLOAD_MB + ' MB.'));
-          }
-        }
-
-        var settled = false;
-        var failSafe = setTimeout(function() {
-          if (!settled) {
-            settled = true;
-            reject(new Error('iPad did not release "' + safeName + '" in time. Try selecting it from Photo Library instead of live camera.'));
-          }
-        }, 5000);
+        var safeName = item.name || ('Field_Media_' + Date.now());
+        var resolvedMime = item.mimeType || 'image/jpeg';
+        var isVid = !!item.isVideo || resolvedMime.indexOf('video/') === 0;
 
         var reader = new FileReader();
         reader.onerror = function() {
-          if (!settled) {
-            settled = true;
-            clearTimeout(failSafe);
-            reject(new Error('Unable to read "' + safeName + '" from iPad camera.'));
-          }
+          reject(new Error('Unable to read "' + safeName + '" during upload.'));
         };
         reader.onload = function(e) {
-          if (settled) return;
-          settled = true;
-          clearTimeout(failSafe);
-
-          var dataUrl = e.target.result || '';
+          var dataUrl = (e.target && e.target.result) ? e.target.result : '';
           var commaIdx = dataUrl.indexOf(',');
           var rawBase64 = commaIdx !== -1 ? dataUrl.slice(commaIdx + 1) : dataUrl;
-          var sizeKB = Math.max(1, Math.round((rawBase64.length * 0.75) / 1024));
 
-          var objUrl = '';
-          try { objUrl = URL.createObjectURL(file); } catch (err) {}
+          if (isVid || resolvedMime.indexOf('image/') !== 0) {
+            return resolve({
+              name: safeName,
+              mimeType: resolvedMime,
+              base64: rawBase64,
+              description: item.description || ''
+            });
+          }
 
-          resolve({
-            name: safeName,
-            mimeType: resolvedMime,
-            base64: rawBase64,
-            previewSrc: objUrl || dataUrl,
-            isVideo: isVid,
-            sizeKB: sizeKB
-          });
+          var done = false;
+          var timer = setTimeout(function() {
+            if (!done) {
+              done = true;
+              resolve({
+                name: safeName,
+                mimeType: resolvedMime,
+                base64: rawBase64,
+                description: item.description || ''
+              });
+            }
+          }, 3000);
+
+          var img = new Image();
+          img.onerror = function() {
+            if (!done) {
+              done = true;
+              clearTimeout(timer);
+              resolve({
+                name: safeName,
+                mimeType: resolvedMime,
+                base64: rawBase64,
+                description: item.description || ''
+              });
+            }
+          };
+          img.onload = function() {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            try {
+              var width = img.width;
+              var height = img.height;
+              var maxDim = (typeof PHOTO_MAX_DIMENSION !== 'undefined') ? PHOTO_MAX_DIMENSION : 1600;
+              var qual = (typeof PHOTO_JPEG_QUALITY !== 'undefined') ? PHOTO_JPEG_QUALITY : 0.82;
+
+              if (width > maxDim || height > maxDim) {
+                if (width >= height) {
+                  height = Math.round((height * maxDim) / width);
+                  width = maxDim;
+                } else {
+                  width = Math.round((width * maxDim) / height);
+                  height = maxDim;
+                }
+              }
+              var canvas = document.createElement('canvas');
+              canvas.width = width;
+              canvas.height = height;
+              var ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, width, height);
+
+              var compressedDataUrl = canvas.toDataURL('image/jpeg', qual);
+              var compressedBase64 = compressedDataUrl.split(',')[1];
+              var baseName = safeName.replace(/\.[^/.]+$/, '');
+
+              resolve({
+                name: baseName + '.jpg',
+                mimeType: 'image/jpeg',
+                base64: compressedBase64,
+                description: item.description || ''
+              });
+            } catch (canvasErr) {
+              resolve({
+                name: safeName,
+                mimeType: resolvedMime,
+                base64: rawBase64,
+                description: item.description || ''
+              });
+            }
+          };
+          img.src = dataUrl;
         };
         reader.readAsDataURL(file);
       });
     }
 
     function handlePhotoSelect(inputElement, mode) {
-      var files = Array.from(inputElement.files || []);
+      var files = Array.from((inputElement && inputElement.files) || []);
       if (!files.length) return;
 
       var containerId = (mode === 'wo') ? 'wo-photo-list' : 'sp-photo-list';
       var targetArr = (mode === 'wo') ? attachedPhotoFiles : spAttachedPhotoFiles;
 
-      var listEl = document.getElementById(containerId);
-      var loadingNote = document.createElement('div');
-      loadingNote.style.fontSize = '0.8rem';
-      loadingNote.style.color = 'var(--highlight-blue)';
-      loadingNote.style.fontWeight = '700';
-      loadingNote.innerText = '⏳ Preparing ' + files.length + ' item' + (files.length > 1 ? 's' : '') + ' (v7.1)...';
-      listEl.appendChild(loadingNote);
+      var errors = [];
+      files.forEach(function(file) {
+        var safeName = (file && file.name) ? file.name : ('Field_Media_' + Date.now() + '.jpg');
+        var rawType = (file && file.type) ? file.type : '';
+        var resolvedMime = rawType || (typeof inferMimeFromFilename === 'function' ? inferMimeFromFilename(safeName, rawType) : 'image/jpeg') || 'image/jpeg';
+        var isVid = resolvedMime.indexOf('video/') === 0 || /\.(mp4|mov|m4v|webm|3gp)$/i.test(safeName);
+        var byteSize = (file && typeof file.size === 'number') ? file.size : 0;
 
-      // Yield 50ms so iPad UI paints the notice and finishes closing the camera sheet before reading bytes
-      setTimeout(function() {
-        Promise.allSettled(files.map(function(f) { return prepareSingleMobileItem(f); }))
-          .then(function(results) {
-            if (loadingNote.parentNode) loadingNote.parentNode.removeChild(loadingNote);
+        if (isVid && typeof VIDEO_MAX_UPLOAD_MB !== 'undefined' && (byteSize / (1024 * 1024)) > VIDEO_MAX_UPLOAD_MB) {
+          errors.push('"' + safeName + '" exceeds ' + VIDEO_MAX_UPLOAD_MB + ' MB limit.');
+          return;
+        }
 
-            var errors = [];
-            results.forEach(function(res) {
-              if (res.status === 'fulfilled' && res.value) {
-                var item = res.value;
-                targetArr.push({
-                  id: Date.now() + Math.random(),
-                  name: item.name,
-                  mimeType: item.mimeType,
-                  base64: item.base64,
-                  description: '',
-                  previewSrc: item.previewSrc,
-                  isVideo: !!item.isVideo,
-                  sizeKB: item.sizeKB
-                });
-              } else if (res.status === 'rejected') {
-                errors.push(res.reason ? res.reason.message : 'Unable to attach file');
-              }
-            });
+        var objUrl = '';
+        try { objUrl = URL.createObjectURL(file); } catch (e) {}
 
-            try { saveDraftPhotos(mode, targetArr); } catch (e) {}
-            renderPhotoList(containerId, targetArr, mode);
-            if (errors.length > 0) {
-              alert(errors.join('\n'));
-            }
-          })
-          .catch(function(err) {
-            if (loadingNote.parentNode) loadingNote.parentNode.removeChild(loadingNote);
-            alert('Upload error: ' + (err && err.message ? err.message : 'Unknown error'));
-          });
-      }, 50);
+        targetArr.push({
+          id: Date.now() + Math.random(),
+          rawFile: file,
+          name: safeName,
+          mimeType: resolvedMime,
+          base64: '',
+          description: '',
+          previewSrc: objUrl,
+          isVideo: isVid,
+          sizeKB: Math.max(1, Math.round(byteSize / 1024))
+        });
+      });
+
+      try {
+        if (typeof saveDraftPhotos === 'function') saveDraftPhotos(mode, targetArr);
+      } catch (storageErr) {}
+
+      renderPhotoList(containerId, targetArr, mode);
+
+      if (errors.length > 0) {
+        alert(errors.join('\n'));
+      }
     }
     function renderPhotoList(containerId, targetArr, mode) {
       var listEl = document.getElementById(containerId);
@@ -6507,37 +6559,30 @@
         return;
       }
 
-      var photosPayload = spAttachedPhotoFiles.map(function(p) {
-        return {
-          name: p.name,
-          mimeType: p.mimeType,
-          base64: p.base64,
-          description: p.description
-        };
-      });
-
-      var ctInfo = getCentralTimeInfo();
-      var spJobNumber = lookupJobNumberForAddress(address);
-
-      var payload = {
-        action: "upload_site_photos",
-        address: address,
-        jobNumber: spJobNumber,
-        timeZone: PORTAL_TIMEZONE,
-        localDate: ctInfo.isoDate,
-        localDateFormatted: ctInfo.slashDate,
-        submittedAtChicago: ctInfo.timestamp,
-        photos: photosPayload
-      };
-
-      submitBtn.disabled = true;
-      submitBtn.innerText = "Uploading to Job Photo Catalog...";
+submitBtn.disabled = true;
+      submitBtn.innerText = "Preparing & Uploading to Job Photo Catalog...";
       statusEl.className = "status-box status-loading";
       statusEl.style.display = "block";
-      statusEl.innerText = "Uploading " + photosPayload.length + " item(s) to " + address + " folder...";
+      statusEl.innerText = "Preparing & uploading " + spAttachedPhotoFiles.length + " item(s) to " + address + " folder...";
       summaryBox.style.display = "none";
 
-      fetch(withPin(""), {
+      Promise.all(spAttachedPhotoFiles.map(function(p) { return encodeMediaItemForSubmit(p); }))
+        .then(function(photosPayload) {
+          var ctInfo = getCentralTimeInfo();
+          var spJobNumber = lookupJobNumberForAddress(address);
+
+          var payload = {
+            action: "upload_site_photos",
+            address: address,
+            jobNumber: spJobNumber,
+            timeZone: PORTAL_TIMEZONE,
+            localDate: ctInfo.isoDate,
+            localDateFormatted: ctInfo.slashDate,
+            submittedAtChicago: ctInfo.timestamp,
+            photos: photosPayload
+          };
+
+          return fetch(withPin(""), {
         method: "POST",
         mode: "cors",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -6659,57 +6704,50 @@
       });
       var itemsBlock = numberedItems.join("\n");
 
-      var photosPayload = attachedPhotoFiles.map(function(p) {
-        return {
-          name: p.name,
-          mimeType: p.mimeType,
-          base64: p.base64,
-          description: p.description
-        };
-      });
-
-      var ctInfo = getCentralTimeInfo();
-      var jobNumber = lookupJobNumberForAddress(address);
-
-      var payload = {
-        action: "create_work_order",
-        woNumber: currentWoNumber,
-        address: address,
-        jobNumber: jobNumber,
-        completionDate: completionDate,
-        timeZone: PORTAL_TIMEZONE,
-        localDate: ctInfo.isoDate,
-        localDateFormatted: ctInfo.slashDate,
-        submittedAtChicago: ctInfo.timestamp,
-        trade: trade,
-        newTradeEmail: primaryAddedEmail,
-        newTradePhone: primaryAddedPhone,
-        contactAddedBy: (primaryAddedEmail || primaryAddedPhone || secondEmail || secondPhone) ? supervisor : "",
-        secondRecipientName: secondName,
-        secondRecipientChannel: secondChannel,
-        secondRecipientEmail: secondEmail,
-        secondRecipientPhone: secondPhone,
-        supervisor: supervisor,
-        items: numberedItems,
-        itemsText: itemsBlock,
-        specialInstructions: special,
-        deliveryMethod: deliveryMethod,
-        photos: photosPayload
-      };
-
       submitBtn.disabled = true;
-      submitBtn.innerText = "Processing Work Order...";
+      submitBtn.innerText = "Preparing & Processing Work Order...";
       statusEl.className = "status-box status-loading";
       statusEl.style.display = "block";
-      statusEl.innerText = photosPayload.length > 0
-        ? "Uploading " + photosPayload.length + " media item(s), saving to Drive & logging Work Order..."
+      statusEl.innerText = attachedPhotoFiles.length > 0
+        ? "Preparing & uploading " + attachedPhotoFiles.length + " media item(s), saving to Drive & logging Work Order..."
         : "Saving Work Order to Drive & updating calendar...";
       summaryBox.style.display = "none";
       smsActionBox.style.display = "none";
       smsLaunchBtn.style.display = "none";
       smsLaunchBtn2.style.display = "none";
 
-      fetch(withPin(""), {
+      Promise.all(attachedPhotoFiles.map(function(p) { return encodeMediaItemForSubmit(p); }))
+        .then(function(photosPayload) {
+          var ctInfo = getCentralTimeInfo();
+          var jobNumber = lookupJobNumberForAddress(address);
+
+          var payload = {
+            action: "create_work_order",
+            woNumber: currentWoNumber,
+            address: address,
+            jobNumber: jobNumber,
+            completionDate: completionDate,
+            timeZone: PORTAL_TIMEZONE,
+            localDate: ctInfo.isoDate,
+            localDateFormatted: ctInfo.slashDate,
+            submittedAtChicago: ctInfo.timestamp,
+            trade: trade,
+            newTradeEmail: primaryAddedEmail,
+            newTradePhone: primaryAddedPhone,
+            contactAddedBy: (primaryAddedEmail || primaryAddedPhone || secondEmail || secondPhone) ? supervisor : "",
+            secondRecipientName: secondName,
+            secondRecipientChannel: secondChannel,
+            secondRecipientEmail: secondEmail,
+            secondRecipientPhone: secondPhone,
+            supervisor: supervisor,
+            items: numberedItems,
+            itemsText: itemsBlock,
+            specialInstructions: special,
+            deliveryMethod: deliveryMethod,
+            photos: photosPayload
+          };
+
+          return fetch(withPin(""), {
         method: "POST",
         mode: "cors",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -6861,6 +6899,11 @@
           saveDraftPhotos('wo', []);
           document.getElementById('wo-photo-list').innerHTML = '';
         });
+      })
+      .catch(function(prepErr) {
+        submitBtn.disabled = false;
+        submitBtn.innerText = "Generate & Send Work Order";
+        alert(prepErr && prepErr.message ? prepErr.message : "Unable to prepare media files for upload.");
       });
     }
   </script>

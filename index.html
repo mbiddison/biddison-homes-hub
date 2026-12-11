@@ -3224,12 +3224,32 @@
       });
     }
 
+    function triggerNativeCameraVideo(mode) {
+      var tempInput = document.createElement('input');
+      tempInput.type = 'file';
+      tempInput.accept = 'video/*';
+      tempInput.setAttribute('capture', 'environment');
+      tempInput.style.display = 'none';
+      document.body.appendChild(tempInput);
+
+      tempInput.addEventListener('change', function() {
+        if (tempInput.files && tempInput.files.length > 0) {
+          handlePhotoSelect(tempInput, mode);
+        }
+        setTimeout(function() {
+          if (tempInput.parentNode) tempInput.parentNode.removeChild(tempInput);
+        }, 1000);
+      });
+
+      tempInput.click();
+    }
+
     function openVideoRecorder(mode) {
       activeVideoRecMode = mode;
       cleanupVideoRecorderStream();
 
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
-        alert('Live in-app video recording is not supported by this browser. Use "Gallery / Files" to record or attach a short video.');
+        triggerNativeCameraVideo(mode);
         return;
       }
 
@@ -3249,9 +3269,9 @@
             playPromise.catch(function() {});
           }
         })
-        .catch(function(err) {
+        .catch(function() {
           closeVideoRecorderModal();
-          alert('Camera access blocked or unavailable (' + (err && err.message ? err.message : 'permission denied') + '). Ensure HTTPS is active and allow Camera/Microphone access, or use "Gallery / Files".');
+          triggerNativeCameraVideo(mode);
         });
     }
 

@@ -6542,14 +6542,15 @@
       }
     }
 
-    function handleSitePhotoSubmit(e) {
+   function handleSitePhotoSubmit(e) {
       e.preventDefault();
-      var address = document.getElementById('sp-address-select').value;
+
       var statusEl = document.getElementById('sp-status');
       var summaryBox = document.getElementById('sp-summary-box');
       var summaryText = document.getElementById('sp-summary-text');
       var submitBtn = document.getElementById('sp-btn');
 
+      var address = document.getElementById('sp-address-select').value;
       if (!address) {
         alert("Please select a Job Site Address.");
         return;
@@ -6559,18 +6560,18 @@
         return;
       }
 
-submitBtn.disabled = true;
+      submitBtn.disabled = true;
       submitBtn.innerText = "Preparing & Uploading to Job Photo Catalog...";
       statusEl.className = "status-box status-loading";
       statusEl.style.display = "block";
       statusEl.innerText = "Preparing & uploading " + spAttachedPhotoFiles.length + " item(s) to " + address + " folder...";
       summaryBox.style.display = "none";
 
+      var ctInfo = getCentralTimeInfo();
+      var spJobNumber = lookupJobNumberForAddress(address);
+
       Promise.all(spAttachedPhotoFiles.map(function(p) { return encodeMediaItemForSubmit(p); }))
         .then(function(photosPayload) {
-          var ctInfo = getCentralTimeInfo();
-          var spJobNumber = lookupJobNumberForAddress(address);
-
           var payload = {
             action: "upload_site_photos",
             address: address,
@@ -6583,63 +6584,63 @@ submitBtn.disabled = true;
           };
 
           return fetch(withPin(""), {
-        method: "POST",
-        mode: "cors",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload)
-      })
-      .then(function(res) { return res.json(); })
-      .then(function(data) {
-        submitBtn.disabled = false;
-        submitBtn.innerText = "Upload Media to Job Catalog";
+            method: "POST",
+            mode: "cors",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(payload)
+          })
+          .then(function(res) { return res.json(); })
+          .then(function(data) {
+            submitBtn.disabled = false;
+            submitBtn.innerText = "Upload Media to Job Catalog";
 
-        if (data && data.error === "Unauthorized") {
-          handleUnauthorized();
-          return;
-        }
+            if (data && data.error === "Unauthorized") {
+              handleUnauthorized();
+              return;
+            }
 
-        if (data.status === "success" || data.result === "success") {
-          statusEl.className = "status-box status-success";
-          statusEl.innerText = "Uploaded " + photosPayload.length + " item(s) to " + address + "!";
+            if (data.status === "success" || data.result === "success") {
+              statusEl.className = "status-box status-success";
+              statusEl.innerText = "Uploaded " + photosPayload.length + " item(s) to " + address + "!";
 
-          var summaryLines = [
-            "BIDDISON HOMES - SITE MEDIA UPLOAD",
-            "Job Site: " + address,
-            "Uploaded: " + ctInfo.timestamp,
-            "Items Uploaded: " + photosPayload.length
-          ];
-          if (data.folderUrl) summaryLines.push("Folder Link: " + data.folderUrl);
+              var summaryLines = [
+                "BIDDISON HOMES - SITE MEDIA UPLOAD",
+                "Job Site: " + address,
+                "Uploaded: " + ctInfo.timestamp,
+                "Items Uploaded: " + photosPayload.length
+              ];
+              if (data.folderUrl) summaryLines.push("Folder Link: " + data.folderUrl);
 
-          summaryText.value = summaryLines.join("\n");
-          summaryBox.style.display = "block";
+              summaryText.value = summaryLines.join("\n");
+              summaryBox.style.display = "block";
 
-          spAttachedPhotoFiles = [];
-          saveDraftPhotos('sp', []);
-          document.getElementById('sp-photo-list').innerHTML = '';
-        } else {
-          throw new Error(data.message || "Error uploading media");
-        }
-      })
-      .catch(function() {
-        submitBtn.disabled = false;
-        submitBtn.innerText = "Upload Media to Job Catalog";
+              spAttachedPhotoFiles = [];
+              saveDraftPhotos('sp', []);
+              document.getElementById('sp-photo-list').innerHTML = '';
+            } else {
+              throw new Error(data.message || "Error uploading media");
+            }
+          })
+          .catch(function() {
+            submitBtn.disabled = false;
+            submitBtn.innerText = "Upload Media to Job Catalog";
 
-        enqueueOfflineSubmission("site_photos", "Site Media: " + address, payload).then(function() {
-          statusEl.className = "status-box status-warning";
-          statusEl.style.display = "block";
-          statusEl.innerText = "⚠️ Weak or no signal—your " + photosPayload.length + " item(s) for " + address + " were safely saved to the Offline Queue above. Tap 'Sync Pending Uploads Now' when signal returns.";
-         spAttachedPhotoFiles = [];
-          saveDraftPhotos('sp', []);
-          document.getElementById('sp-photo-list').innerHTML = '';
+            enqueueOfflineSubmission("site_photos", "Site Media: " + address, payload).then(function() {
+              statusEl.className = "status-box status-warning";
+              statusEl.style.display = "block";
+              statusEl.innerText = "⚠️ Weak or no signal—your " + photosPayload.length + " item(s) for " + address + " were safely saved to the Offline Queue above. Tap 'Sync Pending Uploads Now' when signal returns.";
+              spAttachedPhotoFiles = [];
+              saveDraftPhotos('sp', []);
+              document.getElementById('sp-photo-list').innerHTML = '';
+            });
+          });
+        })
+        .catch(function(prepErr) {
+          submitBtn.disabled = false;
+          submitBtn.innerText = "Upload Media to Job Catalog";
+          alert(prepErr && prepErr.message ? prepErr.message : "Unable to prepare media files for upload.");
         });
-      })
-      .catch(function(prepErr) {
-        submitBtn.disabled = false;
-        submitBtn.innerText = "Upload Media to Job Catalog";
-        alert(prepErr && prepErr.message ? prepErr.message : "Unable to prepare media files for upload.");
-      });
     }
-
     function handleWorkOrderSubmit(e) {
       e.preventDefault();
 

@@ -1693,7 +1693,7 @@
         </div>
         <div class="form-group">
           <label for="email-modal-to">Recipient Email Address</label>
-          <input type="email" id="email-modal-to" class="form-control" placeholder="name@example.com" required>
+         <input type="text" inputmode="email" autocapitalize="none" autocorrect="off" id="email-modal-to" class="form-control" placeholder="name@example.com" required>
         </div>
         <div class="form-group">
           <label for="email-modal-note">Message / Note (Optional)</label>
@@ -2846,7 +2846,7 @@
       return fallbackMime || "application/octet-stream";
     }
 
-    function compressMediaFile(file) {
+   function compressMediaFile(file) {
       return new Promise(function(resolve, reject) {
         var safeName = file.name || ("Field_Media_" + Date.now());
         var resolvedMime = inferMimeFromFilename(safeName, file.type);
@@ -2855,7 +2855,7 @@
         if (isVid) {
           var sizeMB = file.size / (1024 * 1024);
           if (sizeMB > VIDEO_MAX_UPLOAD_MB) {
-            return reject(new Error('"' + safeName + '" is ' + sizeMB.toFixed(1) + ' MB. Please use "Record Video (15s)" or pick a shorter clip under ' + VIDEO_MAX_UPLOAD_MB + ' MB.'));
+            return reject(new Error('"' + safeName + '" is ' + sizeMB.toFixed(1) + ' MB. Please record a shorter clip under ' + VIDEO_MAX_UPLOAD_MB + ' MB.'));
           }
           var vidReader = new FileReader();
           vidReader.onerror = function() { reject(new Error("Video read failed on device.")); };
@@ -2883,29 +2883,39 @@
           var commaIdx = dataUrl.indexOf(',');
           var rawBase64 = commaIdx !== -1 ? dataUrl.slice(commaIdx + 1) : dataUrl;
 
+          var fallbackPayload = {
+            name: safeName,
+            mimeType: resolvedMime,
+            base64: rawBase64,
+            previewSrc: dataUrl,
+            isVideo: false,
+            sizeKB: Math.max(1, Math.round((rawBase64.length * 0.75) / 1024))
+          };
+
           if (resolvedMime.indexOf("image/") !== 0) {
-            return resolve({
-              name: safeName,
-              mimeType: resolvedMime,
-              base64: rawBase64,
-              previewSrc: dataUrl,
-              isVideo: false,
-              sizeKB: Math.max(1, Math.round((rawBase64.length * 0.75) / 1024))
-            });
+            return resolve(fallbackPayload);
           }
+
+          var settled = false;
+          var timer = setTimeout(function() {
+            if (!settled) {
+              settled = true;
+              resolve(fallbackPayload);
+            }
+          }, 4000);
 
           var img = new Image();
           img.onerror = function() {
-            resolve({
-              name: safeName,
-              mimeType: resolvedMime,
-              base64: rawBase64,
-              previewSrc: dataUrl,
-              isVideo: false,
-              sizeKB: Math.max(1, Math.round((rawBase64.length * 0.75) / 1024))
-            });
+            if (!settled) {
+              settled = true;
+              clearTimeout(timer);
+              resolve(fallbackPayload);
+            }
           };
           img.onload = function() {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
             try {
               var width = img.width;
               var height = img.height;
@@ -2939,14 +2949,7 @@
                 sizeKB: Math.max(1, Math.round((compressedBase64.length * 0.75) / 1024))
               });
             } catch (canvasErr) {
-              resolve({
-                name: safeName,
-                mimeType: resolvedMime,
-                base64: rawBase64,
-                previewSrc: dataUrl,
-                isVideo: false,
-                sizeKB: Math.max(1, Math.round((rawBase64.length * 0.75) / 1024))
-              });
+              resolve(fallbackPayload);
             }
           };
           img.src = dataUrl;
@@ -2954,7 +2957,6 @@
         reader.readAsDataURL(file);
       });
     }
-
     function getSavedPin() {
       return localStorage.getItem('biddison_hub_pin') || '';
     }
@@ -6197,7 +6199,10 @@
 
     function refreshWorkOrderHeader() {
       var badge = document.getElementById('wo-live-header');
-      badge.innerText = "Syncing WO #...";
+      var localKey = "biddison_wo_seq_" + getDatePrefix();
+      currentDailySeq = parseInt(localStorage.getItem(localKey) || "1", 10);
+      currentWoNumber = formatWoNumber(currentDailySeq);
+      badge.innerText = "WO #: " + currentWoNumber;
 
       fetch(withPin("endpoint=get_next_wo"))
         .then(function(res) { return res.json(); })
@@ -6206,15 +6211,12 @@
             handleUnauthorized();
             return;
           }
-          if (data.status === "success" && data.woNumber) {
+          if (data && data.status === "success" && data.woNumber) {
             currentWoNumber = data.woNumber;
             badge.innerText = "WO #: " + currentWoNumber;
           }
         })
         .catch(function() {
-          var localKey = "biddison_wo_seq_" + getDatePrefix();
-          currentDailySeq = parseInt(localStorage.getItem(localKey) || "1", 10);
-          currentWoNumber = formatWoNumber(currentDailySeq);
           badge.innerText = "WO #: " + currentWoNumber;
         });
     }

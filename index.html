@@ -6628,10 +6628,15 @@ submitBtn.disabled = true;
           statusEl.className = "status-box status-warning";
           statusEl.style.display = "block";
           statusEl.innerText = "⚠️ Weak or no signal—your " + photosPayload.length + " item(s) for " + address + " were safely saved to the Offline Queue above. Tap 'Sync Pending Uploads Now' when signal returns.";
-          spAttachedPhotoFiles = [];
+         spAttachedPhotoFiles = [];
           saveDraftPhotos('sp', []);
           document.getElementById('sp-photo-list').innerHTML = '';
         });
+      })
+      .catch(function(prepErr) {
+        submitBtn.disabled = false;
+        submitBtn.innerText = "Upload Media to Job Catalog";
+        alert(prepErr && prepErr.message ? prepErr.message : "Unable to prepare media files for upload.");
       });
     }
 

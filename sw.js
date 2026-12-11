@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biddison-portal-v5';
+const CACHE_NAME = 'biddison-portal-v6';
 const ASSETS = [
   './',
   './index.html',

@@ -6304,25 +6304,10 @@
         "Please verify all work items above have been completed and job site has been cleaned and contact " + firstName + " with any questions.";
     }
 
-   function readMobileFileBuffer(file) {
-      if (typeof Response !== 'undefined') {
-        return new Response(file).arrayBuffer();
-      }
-      if (typeof file.arrayBuffer === 'function') {
-        return file.arrayBuffer();
-      }
+   function prepareSingleMobileItem(file) {
       return new Promise(function(resolve, reject) {
-        var reader = new FileReader();
-        reader.onerror = function() { reject(new Error('Device file read failed')); };
-        reader.onload = function(e) { resolve(e.target.result); };
-        reader.readAsArrayBuffer(file);
-      });
-    }
-
-    function prepareSingleMobileItem(file) {
-      return new Promise(function(resolve, reject) {
-        var safeName = file.name || ('Field_Media_' + Date.now());
-        var resolvedMime = inferMimeFromFilename(safeName, file.type);
+        var safeName = file.name || ('Field_Media_' + Date.now() + '.jpg');
+        var resolvedMime = inferMimeFromFilename(safeName, file.type) || 'image/jpeg';
         var isVid = resolvedMime.indexOf('video/') === 0;
 
         if (isVid) {
@@ -6332,122 +6317,45 @@
           }
         }
 
-        var done = false;
-        var hardTimer = setTimeout(function() {
-          if (!done) {
-            done = true;
-            reject(new Error('iPad timed out reading "' + safeName + '". Try a slightly shorter clip or smaller photo.'));
+        var settled = false;
+        var failSafe = setTimeout(function() {
+          if (!settled) {
+            settled = true;
+            reject(new Error('iPad did not release "' + safeName + '" in time. Try selecting it from Photo Library instead of live camera.'));
           }
-        }, 6000);
+        }, 5000);
 
-        readMobileFileBuffer(file)
-          .then(function(buf) {
-            if (done) return;
-            var base64Str = arrayBufferToBase64(buf);
-            var sizeKB = Math.max(1, Math.round(buf.byteLength / 1024));
-            var objUrl = '';
-            try { objUrl = URL.createObjectURL(file); } catch (e) {}
+        var reader = new FileReader();
+        reader.onerror = function() {
+          if (!settled) {
+            settled = true;
+            clearTimeout(failSafe);
+            reject(new Error('Unable to read "' + safeName + '" from iPad camera.'));
+          }
+        };
+        reader.onload = function(e) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(failSafe);
 
-            if (isVid || resolvedMime.indexOf('image/') !== 0 || !objUrl) {
-              done = true;
-              clearTimeout(hardTimer);
-              return resolve({
-                name: safeName,
-                mimeType: resolvedMime || (isVid ? 'video/mp4' : 'image/jpeg'),
-                base64: base64Str,
-                previewSrc: objUrl || ('data:' + (resolvedMime || 'image/jpeg') + ';base64,' + base64Str),
-                isVideo: isVid,
-                sizeKB: sizeKB
-              });
-            }
+          var dataUrl = e.target.result || '';
+          var commaIdx = dataUrl.indexOf(',');
+          var rawBase64 = commaIdx !== -1 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+          var sizeKB = Math.max(1, Math.round((rawBase64.length * 0.75) / 1024));
 
-            // Resize photo with a 2.5s cap so iPad never hangs on canvas decode
-            var img = new Image();
-            var imgTimer = setTimeout(function() {
-              if (!done) {
-                done = true;
-                clearTimeout(hardTimer);
-                resolve({
-                  name: safeName,
-                  mimeType: resolvedMime || 'image/jpeg',
-                  base64: base64Str,
-                  previewSrc: objUrl,
-                  isVideo: false,
-                  sizeKB: sizeKB
-                });
-              }
-            }, 2500);
+          var objUrl = '';
+          try { objUrl = URL.createObjectURL(file); } catch (err) {}
 
-            img.onerror = function() {
-              if (done) return;
-              done = true;
-              clearTimeout(imgTimer);
-              clearTimeout(hardTimer);
-              resolve({
-                name: safeName,
-                mimeType: resolvedMime || 'image/jpeg',
-                base64: base64Str,
-                previewSrc: objUrl,
-                isVideo: false,
-                sizeKB: sizeKB
-              });
-            };
-
-            img.onload = function() {
-              if (done) return;
-              done = true;
-              clearTimeout(imgTimer);
-              clearTimeout(hardTimer);
-              try {
-                var width = img.width;
-                var height = img.height;
-                if (width > PHOTO_MAX_DIMENSION || height > PHOTO_MAX_DIMENSION) {
-                  if (width >= height) {
-                    height = Math.round((height * PHOTO_MAX_DIMENSION) / width);
-                    width = PHOTO_MAX_DIMENSION;
-                  } else {
-                    width = Math.round((width * PHOTO_MAX_DIMENSION) / height);
-                    height = PHOTO_MAX_DIMENSION;
-                  }
-                }
-                var canvas = document.createElement('canvas');
-                canvas.width = width;
-                canvas.height = height;
-                var ctx = canvas.getContext('2d');
-                ctx.drawImage(img, 0, 0, width, height);
-
-                var compressedDataUrl = canvas.toDataURL('image/jpeg', PHOTO_JPEG_QUALITY);
-                var compressedBase64 = compressedDataUrl.split(',')[1];
-                var baseName = safeName.replace(/\.[^/.]+$/, '');
-
-                resolve({
-                  name: baseName + '.jpg',
-                  mimeType: 'image/jpeg',
-                  base64: compressedBase64,
-                  previewSrc: compressedDataUrl,
-                  isVideo: false,
-                  sizeKB: Math.max(1, Math.round((compressedBase64.length * 0.75) / 1024))
-                });
-              } catch (canvasErr) {
-                resolve({
-                  name: safeName,
-                  mimeType: resolvedMime || 'image/jpeg',
-                  base64: base64Str,
-                  previewSrc: objUrl,
-                  isVideo: false,
-                  sizeKB: sizeKB
-                });
-              }
-            };
-            img.src = objUrl;
-          })
-          .catch(function(err) {
-            if (!done) {
-              done = true;
-              clearTimeout(hardTimer);
-              reject(err || new Error('Unable to read file on device.'));
-            }
+          resolve({
+            name: safeName,
+            mimeType: resolvedMime,
+            base64: rawBase64,
+            previewSrc: objUrl || dataUrl,
+            isVideo: isVid,
+            sizeKB: sizeKB
           });
+        };
+        reader.readAsDataURL(file);
       });
     }
 
@@ -6463,44 +6371,46 @@
       loadingNote.style.fontSize = '0.8rem';
       loadingNote.style.color = 'var(--highlight-blue)';
       loadingNote.style.fontWeight = '700';
-      loadingNote.innerText = '⏳ Preparing ' + files.length + ' item' + (files.length > 1 ? 's' : '') + ' for mobile upload...';
+      loadingNote.innerText = '⏳ Preparing ' + files.length + ' item' + (files.length > 1 ? 's' : '') + ' (v7.1)...';
       listEl.appendChild(loadingNote);
 
-      Promise.allSettled(files.map(function(f) { return prepareSingleMobileItem(f); }))
-        .then(function(results) {
-          if (loadingNote.parentNode) loadingNote.parentNode.removeChild(loadingNote);
+      // Yield 50ms so iPad UI paints the notice and finishes closing the camera sheet before reading bytes
+      setTimeout(function() {
+        Promise.allSettled(files.map(function(f) { return prepareSingleMobileItem(f); }))
+          .then(function(results) {
+            if (loadingNote.parentNode) loadingNote.parentNode.removeChild(loadingNote);
 
-          var errors = [];
-          results.forEach(function(res) {
-            if (res.status === 'fulfilled' && res.value) {
-              var item = res.value;
-              targetArr.push({
-                id: Date.now() + Math.random(),
-                name: item.name,
-                mimeType: item.mimeType,
-                base64: item.base64,
-                description: '',
-                previewSrc: item.previewSrc,
-                isVideo: !!item.isVideo,
-                sizeKB: item.sizeKB
-              });
-            } else if (res.status === 'rejected') {
-              errors.push(res.reason ? res.reason.message : 'Unable to attach file');
+            var errors = [];
+            results.forEach(function(res) {
+              if (res.status === 'fulfilled' && res.value) {
+                var item = res.value;
+                targetArr.push({
+                  id: Date.now() + Math.random(),
+                  name: item.name,
+                  mimeType: item.mimeType,
+                  base64: item.base64,
+                  description: '',
+                  previewSrc: item.previewSrc,
+                  isVideo: !!item.isVideo,
+                  sizeKB: item.sizeKB
+                });
+              } else if (res.status === 'rejected') {
+                errors.push(res.reason ? res.reason.message : 'Unable to attach file');
+              }
+            });
+
+            try { saveDraftPhotos(mode, targetArr); } catch (e) {}
+            renderPhotoList(containerId, targetArr, mode);
+            if (errors.length > 0) {
+              alert(errors.join('\n'));
             }
+          })
+          .catch(function(err) {
+            if (loadingNote.parentNode) loadingNote.parentNode.removeChild(loadingNote);
+            alert('Upload error: ' + (err && err.message ? err.message : 'Unknown error'));
           });
-
-          try { saveDraftPhotos(mode, targetArr); } catch (e) {}
-          renderPhotoList(containerId, targetArr, mode);
-          if (errors.length > 0) {
-            alert(errors.join('\n'));
-          }
-        })
-        .catch(function(err) {
-          if (loadingNote.parentNode) loadingNote.parentNode.removeChild(loadingNote);
-          alert('Upload preparation error: ' + (err && err.message ? err.message : 'Unknown error'));
-        });
+      }, 50);
     }
-
     function renderPhotoList(containerId, targetArr, mode) {
       var listEl = document.getElementById(containerId);
       listEl.innerHTML = '';

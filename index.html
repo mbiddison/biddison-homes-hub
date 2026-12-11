@@ -3294,7 +3294,7 @@
         }
         setTimeout(function() {
           if (tempInput.parentNode) tempInput.parentNode.removeChild(tempInput);
-        }, 1000);
+        }, 15000);
       });
 
       tempInput.click();
@@ -6304,6 +6304,153 @@
         "Please verify all work items above have been completed and job site has been cleaned and contact " + firstName + " with any questions.";
     }
 
+   function readMobileFileBuffer(file) {
+      if (typeof Response !== 'undefined') {
+        return new Response(file).arrayBuffer();
+      }
+      if (typeof file.arrayBuffer === 'function') {
+        return file.arrayBuffer();
+      }
+      return new Promise(function(resolve, reject) {
+        var reader = new FileReader();
+        reader.onerror = function() { reject(new Error('Device file read failed')); };
+        reader.onload = function(e) { resolve(e.target.result); };
+        reader.readAsArrayBuffer(file);
+      });
+    }
+
+    function prepareSingleMobileItem(file) {
+      return new Promise(function(resolve, reject) {
+        var safeName = file.name || ('Field_Media_' + Date.now());
+        var resolvedMime = inferMimeFromFilename(safeName, file.type);
+        var isVid = resolvedMime.indexOf('video/') === 0;
+
+        if (isVid) {
+          var sizeMB = file.size / (1024 * 1024);
+          if (sizeMB > VIDEO_MAX_UPLOAD_MB) {
+            return reject(new Error('"' + safeName + '" is ' + sizeMB.toFixed(1) + ' MB. Please record a shorter clip under ' + VIDEO_MAX_UPLOAD_MB + ' MB.'));
+          }
+        }
+
+        var done = false;
+        var hardTimer = setTimeout(function() {
+          if (!done) {
+            done = true;
+            reject(new Error('iPad timed out reading "' + safeName + '". Try a slightly shorter clip or smaller photo.'));
+          }
+        }, 6000);
+
+        readMobileFileBuffer(file)
+          .then(function(buf) {
+            if (done) return;
+            var base64Str = arrayBufferToBase64(buf);
+            var sizeKB = Math.max(1, Math.round(buf.byteLength / 1024));
+            var objUrl = '';
+            try { objUrl = URL.createObjectURL(file); } catch (e) {}
+
+            if (isVid || resolvedMime.indexOf('image/') !== 0 || !objUrl) {
+              done = true;
+              clearTimeout(hardTimer);
+              return resolve({
+                name: safeName,
+                mimeType: resolvedMime || (isVid ? 'video/mp4' : 'image/jpeg'),
+                base64: base64Str,
+                previewSrc: objUrl || ('data:' + (resolvedMime || 'image/jpeg') + ';base64,' + base64Str),
+                isVideo: isVid,
+                sizeKB: sizeKB
+              });
+            }
+
+            // Resize photo with a 2.5s cap so iPad never hangs on canvas decode
+            var img = new Image();
+            var imgTimer = setTimeout(function() {
+              if (!done) {
+                done = true;
+                clearTimeout(hardTimer);
+                resolve({
+                  name: safeName,
+                  mimeType: resolvedMime || 'image/jpeg',
+                  base64: base64Str,
+                  previewSrc: objUrl,
+                  isVideo: false,
+                  sizeKB: sizeKB
+                });
+              }
+            }, 2500);
+
+            img.onerror = function() {
+              if (done) return;
+              done = true;
+              clearTimeout(imgTimer);
+              clearTimeout(hardTimer);
+              resolve({
+                name: safeName,
+                mimeType: resolvedMime || 'image/jpeg',
+                base64: base64Str,
+                previewSrc: objUrl,
+                isVideo: false,
+                sizeKB: sizeKB
+              });
+            };
+
+            img.onload = function() {
+              if (done) return;
+              done = true;
+              clearTimeout(imgTimer);
+              clearTimeout(hardTimer);
+              try {
+                var width = img.width;
+                var height = img.height;
+                if (width > PHOTO_MAX_DIMENSION || height > PHOTO_MAX_DIMENSION) {
+                  if (width >= height) {
+                    height = Math.round((height * PHOTO_MAX_DIMENSION) / width);
+                    width = PHOTO_MAX_DIMENSION;
+                  } else {
+                    width = Math.round((width * PHOTO_MAX_DIMENSION) / height);
+                    height = PHOTO_MAX_DIMENSION;
+                  }
+                }
+                var canvas = document.createElement('canvas');
+                canvas.width = width;
+                canvas.height = height;
+                var ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, width, height);
+
+                var compressedDataUrl = canvas.toDataURL('image/jpeg', PHOTO_JPEG_QUALITY);
+                var compressedBase64 = compressedDataUrl.split(',')[1];
+                var baseName = safeName.replace(/\.[^/.]+$/, '');
+
+                resolve({
+                  name: baseName + '.jpg',
+                  mimeType: 'image/jpeg',
+                  base64: compressedBase64,
+                  previewSrc: compressedDataUrl,
+                  isVideo: false,
+                  sizeKB: Math.max(1, Math.round((compressedBase64.length * 0.75) / 1024))
+                });
+              } catch (canvasErr) {
+                resolve({
+                  name: safeName,
+                  mimeType: resolvedMime || 'image/jpeg',
+                  base64: base64Str,
+                  previewSrc: objUrl,
+                  isVideo: false,
+                  sizeKB: sizeKB
+                });
+              }
+            };
+            img.src = objUrl;
+          })
+          .catch(function(err) {
+            if (!done) {
+              done = true;
+              clearTimeout(hardTimer);
+              reject(err || new Error('Unable to read file on device.'));
+            }
+          });
+      });
+    }
+
     function handlePhotoSelect(inputElement, mode) {
       var files = Array.from(inputElement.files || []);
       if (!files.length) return;
@@ -6319,7 +6466,7 @@
       loadingNote.innerText = '⏳ Preparing ' + files.length + ' item' + (files.length > 1 ? 's' : '') + ' for mobile upload...';
       listEl.appendChild(loadingNote);
 
-      Promise.allSettled(files.map(function(f) { return compressMediaFile(f); }))
+      Promise.allSettled(files.map(function(f) { return prepareSingleMobileItem(f); }))
         .then(function(results) {
           if (loadingNote.parentNode) loadingNote.parentNode.removeChild(loadingNote);
 
@@ -6342,11 +6489,15 @@
             }
           });
 
-          saveDraftPhotos(mode, targetArr);
+          try { saveDraftPhotos(mode, targetArr); } catch (e) {}
           renderPhotoList(containerId, targetArr, mode);
           if (errors.length > 0) {
             alert(errors.join('\n'));
           }
+        })
+        .catch(function(err) {
+          if (loadingNote.parentNode) loadingNote.parentNode.removeChild(loadingNote);
+          alert('Upload preparation error: ' + (err && err.message ? err.message : 'Unknown error'));
         });
     }
 

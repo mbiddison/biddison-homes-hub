@@ -2010,6 +2010,10 @@
         </div>
 
         <div class="form-group" style="margin-top: 12px;">
+          <div class="category-toggle-group" style="margin-bottom: 10px;">
+            <button type="button" id="btn-sp-scope-active" class="btn-toggle-cat active">🏗️ Active Jobs</button>
+            <button type="button" id="btn-sp-scope-all" class="btn-toggle-cat">📋 All Jobs</button>
+          </div>
           <div class="lookup-mode-tabs">
             <button type="button" id="btn-sp-mode-address" class="btn-lookup-mode active">📍 Address</button>
             <button type="button" id="btn-sp-mode-job" class="btn-lookup-mode">#️⃣ Job #</button>
@@ -2252,7 +2256,9 @@
 
     var cachedAddresses = [];
     var cachedAddressRecords = [];
+    var cachedActiveJobs = [];
     var cachedJobInfoFolders = [];
+    var spScopeMode = "active";
     var cachedTrades = [];
     var cachedTradeContacts = [];
     var cachedSupervisors = [
@@ -4019,7 +4025,9 @@
       document.getElementById('ji-job-select').addEventListener('change', loadJobFiles);
       document.getElementById('btn-ji-folder-back').addEventListener('click', navigateBackJiFolder);
 
-      // Site Photos 3-Tab Sort/Format (Address / Job # / Name)
+      // Site Photos Scope (Active Jobs vs All Jobs) & 3-Tab Sort/Format (Address / Job # / Name)
+      document.getElementById('btn-sp-scope-active').addEventListener('click', function() { setSpScopeMode('active'); });
+      document.getElementById('btn-sp-scope-all').addEventListener('click', function() { setSpScopeMode('all'); });
       document.getElementById('btn-sp-mode-address').addEventListener('click', function() { setSpLookupMode('address'); });
       document.getElementById('btn-sp-mode-job').addEventListener('click', function() { setSpLookupMode('job'); });
       document.getElementById('btn-sp-mode-name').addEventListener('click', function() { setSpLookupMode('name'); });
@@ -4530,12 +4538,82 @@
         });
     }
 
+    function fetchCombinedActiveJobs() {
+      try {
+        var savedActive = localStorage.getItem('biddison_cached_active_jobs');
+        if (savedActive && cachedActiveJobs.length === 0) {
+          cachedActiveJobs = JSON.parse(savedActive);
+        }
+      } catch (e) {}
+
+      Promise.all([
+        fetch(withPin("endpoint=get_job_info_categories&category=new_homes")).then(function(r) { return r.json(); }),
+        fetch(withPin("endpoint=get_job_info_categories&category=remodels")).then(function(r) { return r.json(); })
+      ]).then(function(results) {
+        var combined = [];
+        var seen = {};
+        results.forEach(function(res, catIdx) {
+          var catLabel = (catIdx === 0) ? "New Home" : "Remodel";
+          if (res && res.status === "success" && Array.isArray(res.jobs)) {
+            res.jobs.forEach(function(j) {
+              var addrKey = (j.address || j.name || "").trim();
+              if (!addrKey) return;
+              var normKey = addrKey.toLowerCase();
+              if (!seen[normKey]) {
+                seen[normKey] = true;
+                combined.push({
+                  address: addrKey,
+                  jobNumber: (j.jobNumber || "").trim(),
+                  name: (j.name || "").trim(),
+                  buyerName: j.buyerName,
+                  category: catLabel
+                });
+              }
+            });
+          }
+        });
+
+        if (combined.length > 0) {
+          cachedActiveJobs = combined;
+          try {
+            localStorage.setItem('biddison_cached_active_jobs', JSON.stringify(cachedActiveJobs));
+          } catch (e) {}
+          populateWorkOrderAddressDropdown();
+          renderFilteredSitePhotoDropdown();
+          renderFilteredSchedDropdown();
+        }
+      }).catch(function(err) {
+        console.error("Error fetching active new homes & remodels:", err);
+      });
+    }
+
+    function getActiveJobsPool() {
+      return (cachedActiveJobs && cachedActiveJobs.length > 0) ? cachedActiveJobs : cachedAddressRecords;
+    }
+
+    function populateWorkOrderAddressDropdown() {
+      var activePool = getActiveJobsPool();
+      var woAddrs = activePool.map(function(r) { return (r.address || r.name || "").trim(); }).filter(Boolean);
+      woAddrs = Array.from(new Set(woAddrs)).sort();
+      populateSelect('wo-address-select', woAddrs, '-- Select Active Job Site Address (' + woAddrs.length + ') --');
+    }
+
+    function setSpScopeMode(scope) {
+      spScopeMode = (scope === 'all') ? 'all' : 'active';
+      var btnAct = document.getElementById('btn-sp-scope-active');
+      var btnAll = document.getElementById('btn-sp-scope-all');
+      if (btnAct) btnAct.classList.toggle('active', spScopeMode === 'active');
+      if (btnAll) btnAll.classList.toggle('active', spScopeMode === 'all');
+      renderFilteredSitePhotoDropdown();
+    }
+
     function populateDropdowns() {
-      populateSelect('wo-address-select', cachedAddresses, '-- Select Saved Job Site Address --');
+      populateWorkOrderAddressDropdown();
       populateSelect('wo-trade-select', cachedTrades, '-- Select Trade Partner Contractor --');
       renderFilteredSitePhotoDropdown();
       renderFilteredSchedDropdown();
       populateSupervisorSelect();
+      fetchCombinedActiveJobs();
     }
 
     function formatRecordLabelForMode(rec, mode) {
@@ -4582,13 +4660,15 @@
       if (!select) return;
 
       var prevVal = select.value;
+      var sourceList = (spScopeMode === 'all') ? (cachedAddressRecords || []) : getActiveJobsPool();
 
-      var sorted = (cachedAddressRecords || []).slice().sort(function(a, b) {
+      var sorted = sourceList.slice().sort(function(a, b) {
         return getSortKeyForMode(a, spLookupMode).localeCompare(getSortKeyForMode(b, spLookupMode), undefined, { numeric: true });
       });
 
       var modeTitle = (spLookupMode === 'job') ? 'Job #' : ((spLookupMode === 'name') ? 'Name' : 'Address');
-      select.innerHTML = '<option value="">-- Select Site by ' + modeTitle + ' (' + sorted.length + ') --</option>';
+      var scopeTitle = (spScopeMode === 'all') ? 'All Sites' : 'Active Sites';
+      select.innerHTML = '<option value="">-- Select ' + scopeTitle + ' by ' + modeTitle + ' (' + sorted.length + ') --</option>';
 
       var foundPrev = false;
       sorted.forEach(function(rec) {
@@ -4607,7 +4687,43 @@
       }
 
       if (countHint) {
-        countHint.innerText = 'Showing all ' + cachedAddressRecords.length + ' active sites sorted by ' + modeTitle;
+        countHint.innerText = 'Showing ' + sorted.length + ' ' + scopeTitle.toLowerCase() + ' sorted by ' + modeTitle;
+      }
+    }
+
+    function renderFilteredSchedDropdown() {
+      var select = document.getElementById('sched-job-select');
+      var countHint = document.getElementById('sched-filter-count');
+      if (!select) return;
+
+      var prevVal = select.value;
+      var sourceList = getActiveJobsPool();
+
+      var sorted = sourceList.slice().sort(function(a, b) {
+        return getSortKeyForMode(a, schedLookupMode).localeCompare(getSortKeyForMode(b, schedLookupMode), undefined, { numeric: true });
+      });
+
+      var modeTitle = (schedLookupMode === 'job') ? 'Job #' : ((schedLookupMode === 'name') ? 'Name' : 'Address');
+      select.innerHTML = '<option value="">-- Select Active Job by ' + modeTitle + ' (' + sorted.length + ') --</option>';
+
+      var foundPrev = false;
+      sorted.forEach(function(rec) {
+        var opt = document.createElement('option');
+        opt.value = rec.address;
+        opt.textContent = formatRecordLabelForMode(rec, schedLookupMode);
+        select.appendChild(opt);
+        if (rec.address === prevVal) foundPrev = true;
+      });
+
+      if (foundPrev) {
+        select.value = prevVal;
+      } else if (prevVal) {
+        select.value = "";
+        onSchedJobSelect();
+      }
+
+      if (countHint) {
+        countHint.innerText = 'Showing ' + sorted.length + ' active jobs (New Homes & Remodels) sorted by ' + modeTitle;
       }
     }
 

@@ -3055,6 +3055,12 @@
           yearSel.value = curYr;
         }
       }
+try {
+        var savedActive = localStorage.getItem('biddison_cached_active_jobs');
+        if (savedActive) {
+          cachedActiveJobs = JSON.parse(savedActive);
+        }
+      } catch (e) {}
 
       fetchAllLists();
       refreshWorkOrderHeader();
@@ -4727,40 +4733,7 @@
       }
     }
 
-    function renderFilteredSchedDropdown() {
-      var select = document.getElementById('sched-job-select');
-      var countHint = document.getElementById('sched-filter-count');
-      if (!select) return;
-
-      var prevVal = select.value;
-
-      var sorted = (cachedAddressRecords || []).slice().sort(function(a, b) {
-        return getSortKeyForMode(a, schedLookupMode).localeCompare(getSortKeyForMode(b, schedLookupMode), undefined, { numeric: true });
-      });
-
-      var modeTitle = (schedLookupMode === 'job') ? 'Job #' : ((schedLookupMode === 'name') ? 'Name' : 'Address');
-      select.innerHTML = '<option value="">-- Select Job by ' + modeTitle + ' (' + sorted.length + ') --</option>';
-
-      var foundPrev = false;
-      sorted.forEach(function(rec) {
-        var opt = document.createElement('option');
-        opt.value = rec.address;
-        opt.textContent = formatRecordLabelForMode(rec, schedLookupMode);
-        select.appendChild(opt);
-        if (rec.address === prevVal) foundPrev = true;
-      });
-
-      if (foundPrev) {
-        select.value = prevVal;
-      } else if (prevVal) {
-        select.value = "";
-        onSchedJobSelect();
-      }
-
-      if (countHint) {
-        countHint.innerText = 'Showing all ' + cachedAddressRecords.length + ' active jobs sorted by ' + modeTitle;
-      }
-    }
+    
 
     function populateSupervisorSelect() {
       var select = document.getElementById('wo-supervisor');

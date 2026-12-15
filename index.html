@@ -5201,9 +5201,24 @@ try {
       }
       setSchedSyncBadge('saving', '⏳ Saving...');
 
-      var ct = getCentralTimeInfo();
+     var ct = getCentralTimeInfo();
       var doneCount = Object.keys(schedState.completed || {}).filter(function(k) { return schedState.completed[k]; }).length;
+      var titlesMap = {};
+      SCHED_MILESTONES.forEach(function(m) { titlesMap[m.id] = m.name; });
+      var schedulePayload = Object.assign({}, schedState, { titles: titlesMap });
       var payload = {
+        action: "save_job_schedule",
+        jobKey: activeSchedJobKey,
+        address: activeSchedRecord.address || "",
+        jobNumber: activeSchedRecord.jobNumber || "",
+        clientName: activeSchedRecord.name || "",
+        completedCount: doneCount,
+        totalMilestones: SCHED_MILESTONES.length,
+        timeZone: PORTAL_TIMEZONE,
+        savedDateChicago: ct.isoDate,
+        savedAtChicago: ct.timestamp,
+        schedule: schedulePayload
+      };
         action: "save_job_schedule",
         jobKey: activeSchedJobKey,
         address: activeSchedRecord.address || "",

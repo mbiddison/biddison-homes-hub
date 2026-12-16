@@ -1738,7 +1738,7 @@
         <div class="brand-subtitle">In-House Portal</div>
       </div>
       <div class="brand-actions">
-        <span id="portal-version-badge" class="header-version-badge" title="Portal Build Version">v2.15</span>
+        <span id="portal-version-badge" class="header-version-badge" title="Portal Build Version">v2.16</span>
         <button type="button" id="btn-lock-hub" class="btn-lock-hub" title="Lock Hub / Reset PIN">🔒 Lock</button>
       </div>
     </div>
@@ -5218,18 +5218,6 @@ try {
         savedDateChicago: ct.isoDate,
         savedAtChicago: ct.timestamp,
         schedule: schedulePayload
-      };
-        action: "save_job_schedule",
-        jobKey: activeSchedJobKey,
-        address: activeSchedRecord.address || "",
-        jobNumber: activeSchedRecord.jobNumber || "",
-        clientName: activeSchedRecord.name || "",
-        completedCount: doneCount,
-        totalMilestones: SCHED_MILESTONES.length,
-        timeZone: PORTAL_TIMEZONE,
-        savedDateChicago: ct.isoDate,
-        savedAtChicago: ct.timestamp,
-        schedule: schedState
       };
 
       fetch(withPin(""), {

@@ -1738,7 +1738,7 @@
         <div class="brand-subtitle">In-House Portal</div>
       </div>
       <div class="brand-actions">
-        <span id="portal-version-badge" class="header-version-badge" title="Portal Build Version">v2.17</span>
+        <span id="portal-version-badge" class="header-version-badge" title="Portal Build Version">v2.18</span>
         <button type="button" id="btn-lock-hub" class="btn-lock-hub" title="Lock Hub / Reset PIN">🔒 Lock</button>
       </div>
     </div>
@@ -2244,7 +2244,7 @@
   </div>
 
   <script>
-    var PORTAL_VERSION = "v2.17";
+    var PORTAL_VERSION = "v2.18";
     var APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyOokzt36cDC6wQieC5_QrNxssmL4mER97_08GRECKL5VHI7xLdofj79LsFzLtW9BM/exec";
     var MASTER_SITE_PHOTOS_DRIVE_URL = "https://drive.google.com/drive/folders/1fqLRh4pUmQDPeLBZXl9k93rqLywYMz8a?usp=sharing";
     var PORTAL_TIMEZONE = "America/Chicago";
@@ -5960,8 +5960,9 @@ try {
             return;
           }
           if (data && data.status === "success") {
+            var hHtml = '';
             if (Array.isArray(data.companyHolidays) && data.companyHolidays.length > 0) {
-              var hHtml = '<div class="company-holidays-box">' +
+              hHtml += '<div class="company-holidays-box">' +
                 '<div class="company-holidays-title">📅 Company Paid Holidays (' + escapeHtml(year) + ')</div>' +
                 '<div class="company-holidays-note">Paid company holidays below do not deduct from employee vacation days:</div>' +
                 '<div class="holiday-pill-grid">';
@@ -5972,9 +5973,36 @@ try {
                 '</div>';
               });
               hHtml += '</div></div>';
-              holidaysEl.innerHTML = hHtml;
-            } else {
-              holidaysEl.innerHTML = '';
+            }
+
+            // Placeholder for collapsible 2027 look-ahead dropdown when viewing 2026
+            if (String(year) === '2026') {
+              hHtml += '<div id="company-holidays-2027-wrap"></div>';
+            }
+            holidaysEl.innerHTML = hHtml;
+
+            if (String(year) === '2026') {
+              fetch(withPin("endpoint=get_vacation_tracker&year=2027"))
+                .then(function(res27) { return res27.json(); })
+                .then(function(data27) {
+                  var wrap27 = document.getElementById('company-holidays-2027-wrap');
+                  if (!wrap27 || !data27 || data27.status !== "success") return;
+                  if (Array.isArray(data27.companyHolidays) && data27.companyHolidays.length > 0) {
+                    var html27 = '<details class="company-holidays-box" style="margin-top:10px; cursor:pointer;">' +
+                      '<summary class="company-holidays-title" style="list-style:none;">▸ Look Ahead: Company Paid Holidays (2027)</summary>' +
+                      '<div class="company-holidays-note" style="margin-top:6px;">Paid company holidays below do not deduct from employee vacation days:</div>' +
+                      '<div class="holiday-pill-grid">';
+                    data27.companyHolidays.forEach(function(h) {
+                      html27 += '<div class="holiday-pill">' +
+                        '<span class="holiday-pill-name">' + escapeHtml(h.name) + '</span>' +
+                        '<span class="holiday-pill-date">' + escapeHtml(h.dateDisplay) + '</span>' +
+                      '</div>';
+                    });
+                    html27 += '</div></details>';
+                    wrap27.innerHTML = html27;
+                  }
+                })
+                .catch(function() { /* Silent fail for optional look-ahead */ });
             }
 
             var employees = data.employees || [];
@@ -6053,7 +6081,6 @@ try {
           tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:16px; color:#c0392b;">Network error loading calendar entries.</td></tr>';
         });
     }
-
     function updateRepNavHeader() {
       var navBar = document.getElementById('rep-nav-bar');
       var backBtn = document.getElementById('btn-rep-folder-back');

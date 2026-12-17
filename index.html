@@ -1738,7 +1738,7 @@
         <div class="brand-subtitle">In-House Portal</div>
       </div>
       <div class="brand-actions">
-        <span id="portal-version-badge" class="header-version-badge" title="Portal Build Version">v2.19</span>
+        <span id="portal-version-badge" class="header-version-badge" title="Portal Build Version">v2.20</span>
         <button type="button" id="btn-lock-hub" class="btn-lock-hub" title="Lock Hub / Reset PIN">🔒 Lock</button>
       </div>
     </div>
@@ -2244,7 +2244,7 @@
   </div>
 
   <script>
-    var PORTAL_VERSION = "v2.19";
+    var PORTAL_VERSION = "v2.20";
     var APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyOokzt36cDC6wQieC5_QrNxssmL4mER97_08GRECKL5VHI7xLdofj79LsFzLtW9BM/exec";
     var MASTER_SITE_PHOTOS_DRIVE_URL = "https://drive.google.com/drive/folders/1fqLRh4pUmQDPeLBZXl9k93rqLywYMz8a?usp=sharing";
     var PORTAL_TIMEZONE = "America/Chicago";
@@ -5942,9 +5942,34 @@ try {
       loadVacationTrackerData();
     }
 
+  var FALLBACK_COMPANY_HOLIDAYS = {
+      '2026': [
+        { name: "New Year's Day", actualDisplay: "Thu, Jan 1, 2026", observedDisplay: "Thu, Jan 1, 2026" },
+        { name: "Memorial Day", actualDisplay: "Mon, May 25, 2026", observedDisplay: "Mon, May 25, 2026" },
+        { name: "Independence Day", actualDisplay: "Sat, Jul 4, 2026", observedDisplay: "Fri, Jul 3, 2026" },
+        { name: "Labor Day", actualDisplay: "Mon, Sep 7, 2026", observedDisplay: "Mon, Sep 7, 2026" },
+        { name: "Thanksgiving Day", actualDisplay: "Thu, Nov 26, 2026", observedDisplay: "Thu, Nov 26, 2026" },
+        { name: "Christmas Day", actualDisplay: "Fri, Dec 25, 2026", observedDisplay: "Fri, Dec 25, 2026" }
+      ],
+      '2027': [
+        { name: "New Year's Day", actualDisplay: "Fri, Jan 1, 2027", observedDisplay: "Fri, Jan 1, 2027" },
+        { name: "Memorial Day", actualDisplay: "Mon, May 31, 2027", observedDisplay: "Mon, May 31, 2027" },
+        { name: "Independence Day", actualDisplay: "Sun, Jul 4, 2027", observedDisplay: "Mon, Jul 5, 2027" },
+        { name: "Labor Day", actualDisplay: "Mon, Sep 6, 2027", observedDisplay: "Mon, Sep 6, 2027" },
+        { name: "Thanksgiving Day", actualDisplay: "Thu, Nov 25, 2027", observedDisplay: "Thu, Nov 25, 2027" },
+        { name: "Christmas Day", actualDisplay: "Sat, Dec 25, 2027", observedDisplay: "Fri, Dec 24, 2027" }
+      ]
+    };
+
     function renderHolidayTableHtml(year, holidays, isCollapsible) {
+      var list = (Array.isArray(holidays) && holidays.length > 0)
+        ? holidays
+        : (FALLBACK_COMPANY_HOLIDAYS[String(year)] || []);
+
+      if (list.length === 0) return '';
+
       var rows = '';
-      holidays.forEach(function(h) {
+      list.forEach(function(h) {
         var observed = h.observedDisplay || h.dateDisplay || '';
         var actual = h.actualDisplay || h.dateDisplay || '';
         rows += '<tr>' +
@@ -5994,10 +6019,7 @@ try {
             return;
           }
           if (data && data.status === "success") {
-            var hHtml = '';
-            if (Array.isArray(data.companyHolidays) && data.companyHolidays.length > 0) {
-              hHtml += renderHolidayTableHtml(year, data.companyHolidays, false);
-            }
+            var hHtml = renderHolidayTableHtml(year, data.companyHolidays, false);
             if (String(year) === '2026') {
               hHtml += '<div id="company-holidays-2027-wrap"></div>';
             }
@@ -6008,12 +6030,14 @@ try {
                 .then(function(res27) { return res27.json(); })
                 .then(function(data27) {
                   var wrap27 = document.getElementById('company-holidays-2027-wrap');
-                  if (!wrap27 || !data27 || data27.status !== "success") return;
-                  if (Array.isArray(data27.companyHolidays) && data27.companyHolidays.length > 0) {
-                    wrap27.innerHTML = renderHolidayTableHtml('2027', data27.companyHolidays, true);
-                  }
+                  if (!wrap27) return;
+                  var h27 = (data27 && data27.status === "success") ? data27.companyHolidays : [];
+                  wrap27.innerHTML = renderHolidayTableHtml('2027', h27, true);
                 })
-                .catch(function() { /* Silent fail for optional look-ahead */ });
+                .catch(function() {
+                  var wrap27 = document.getElementById('company-holidays-2027-wrap');
+                  if (wrap27) wrap27.innerHTML = renderHolidayTableHtml('2027', [], true);
+                });
             }
 
             var employees = data.employees || [];

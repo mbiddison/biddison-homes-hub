@@ -1738,7 +1738,7 @@
         <div class="brand-subtitle">In-House Portal</div>
       </div>
       <div class="brand-actions">
-        <span id="portal-version-badge" class="header-version-badge" title="Portal Build Version">v2.18</span>
+        <span id="portal-version-badge" class="header-version-badge" title="Portal Build Version">v2.19</span>
         <button type="button" id="btn-lock-hub" class="btn-lock-hub" title="Lock Hub / Reset PIN">🔒 Lock</button>
       </div>
     </div>
@@ -2244,7 +2244,7 @@
   </div>
 
   <script>
-    var PORTAL_VERSION = "v2.18";
+    var PORTAL_VERSION = "v2.19";
     var APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyOokzt36cDC6wQieC5_QrNxssmL4mER97_08GRECKL5VHI7xLdofj79LsFzLtW9BM/exec";
     var MASTER_SITE_PHOTOS_DRIVE_URL = "https://drive.google.com/drive/folders/1fqLRh4pUmQDPeLBZXl9k93rqLywYMz8a?usp=sharing";
     var PORTAL_TIMEZONE = "America/Chicago";
@@ -5942,6 +5942,40 @@ try {
       loadVacationTrackerData();
     }
 
+    function renderHolidayTableHtml(year, holidays, isCollapsible) {
+      var rows = '';
+      holidays.forEach(function(h) {
+        var observed = h.observedDisplay || h.dateDisplay || '';
+        var actual = h.actualDisplay || h.dateDisplay || '';
+        rows += '<tr>' +
+          '<td><strong>' + escapeHtml(h.name) + '</strong></td>' +
+          '<td style="text-align:center;">' + escapeHtml(actual) + '</td>' +
+          '<td style="text-align:center; font-weight:700; color:#1a2b4c;">' + escapeHtml(observed) + '</td>' +
+        '</tr>';
+      });
+
+      var tableHtml = '<div class="vac-table-wrap" style="margin-top:8px;">' +
+        '<table class="vac-table"><thead><tr>' +
+          '<th>Holiday</th>' +
+          '<th style="text-align:center;">Actual Date</th>' +
+          '<th style="text-align:center;">Observed Date</th>' +
+        '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+
+      if (isCollapsible) {
+        return '<details class="company-holidays-box" style="margin-top:10px; cursor:pointer;">' +
+          '<summary class="company-holidays-title" style="list-style:none;">▸ Look Ahead: Observed Company Holidays (' + escapeHtml(year) + ')</summary>' +
+          '<div class="company-holidays-note" style="margin-top:6px;">Paid company holidays below do not deduct from employee vacation days:</div>' +
+          tableHtml +
+        '</details>';
+      }
+
+      return '<div class="company-holidays-box">' +
+        '<div class="company-holidays-title">📅 Observed Company Holidays (' + escapeHtml(year) + ')</div>' +
+        '<div class="company-holidays-note">Paid company holidays below do not deduct from employee vacation days:</div>' +
+        tableHtml +
+      '</div>';
+    }
+
     function loadVacationTrackerData() {
       var yearSel = document.getElementById('vacay-year-select');
       var year = yearSel ? yearSel.value : getCentralTimeInfo().yyyy;
@@ -5962,20 +5996,8 @@ try {
           if (data && data.status === "success") {
             var hHtml = '';
             if (Array.isArray(data.companyHolidays) && data.companyHolidays.length > 0) {
-              hHtml += '<div class="company-holidays-box">' +
-                '<div class="company-holidays-title">📅 Company Paid Holidays (' + escapeHtml(year) + ')</div>' +
-                '<div class="company-holidays-note">Paid company holidays below do not deduct from employee vacation days:</div>' +
-                '<div class="holiday-pill-grid">';
-              data.companyHolidays.forEach(function(h) {
-                hHtml += '<div class="holiday-pill">' +
-                  '<span class="holiday-pill-name">' + escapeHtml(h.name) + '</span>' +
-                  '<span class="holiday-pill-date">' + escapeHtml(h.dateDisplay) + '</span>' +
-                '</div>';
-              });
-              hHtml += '</div></div>';
+              hHtml += renderHolidayTableHtml(year, data.companyHolidays, false);
             }
-
-            // Placeholder for collapsible 2027 look-ahead dropdown when viewing 2026
             if (String(year) === '2026') {
               hHtml += '<div id="company-holidays-2027-wrap"></div>';
             }
@@ -5988,18 +6010,7 @@ try {
                   var wrap27 = document.getElementById('company-holidays-2027-wrap');
                   if (!wrap27 || !data27 || data27.status !== "success") return;
                   if (Array.isArray(data27.companyHolidays) && data27.companyHolidays.length > 0) {
-                    var html27 = '<details class="company-holidays-box" style="margin-top:10px; cursor:pointer;">' +
-                      '<summary class="company-holidays-title" style="list-style:none;">▸ Look Ahead: Company Paid Holidays (2027)</summary>' +
-                      '<div class="company-holidays-note" style="margin-top:6px;">Paid company holidays below do not deduct from employee vacation days:</div>' +
-                      '<div class="holiday-pill-grid">';
-                    data27.companyHolidays.forEach(function(h) {
-                      html27 += '<div class="holiday-pill">' +
-                        '<span class="holiday-pill-name">' + escapeHtml(h.name) + '</span>' +
-                        '<span class="holiday-pill-date">' + escapeHtml(h.dateDisplay) + '</span>' +
-                      '</div>';
-                    });
-                    html27 += '</div></details>';
-                    wrap27.innerHTML = html27;
+                    wrap27.innerHTML = renderHolidayTableHtml('2027', data27.companyHolidays, true);
                   }
                 })
                 .catch(function() { /* Silent fail for optional look-ahead */ });
